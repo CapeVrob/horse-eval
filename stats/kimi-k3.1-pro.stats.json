@@ -1,0 +1,117 @@
+{
+  "range": {
+    "from": 1796259038682,
+    "to": 1796261764482
+  },
+  "sessions": 3,
+  "subagents": 0,
+  "prompts": 3,
+  "steps": 64,
+  "tokens": {
+    "input": 213794,
+    "output": 43328,
+    "reasoning": 40391,
+    "cache": {
+      "read": 2219840,
+      "write": 0
+    }
+  },
+  "cost": 1.49376738,
+  "tools": {
+    "mode": "detail",
+    "totals": {
+      "calls": 118,
+      "succeeded": 117,
+      "failed": 1,
+      "unfinished": 0
+    },
+    "usage": [
+      {
+        "name": "edit",
+        "calls": 62,
+        "succeeded": 61,
+        "failed": 1,
+        "unfinished": 0,
+        "durationP50": 69.5
+      },
+      {
+        "name": "shell",
+        "calls": 38,
+        "succeeded": 38,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 154.5
+      },
+      {
+        "name": "read",
+        "calls": 15,
+        "succeeded": 15,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 127
+      },
+      {
+        "name": "write",
+        "calls": 2,
+        "succeeded": 2,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 14.5
+      },
+      {
+        "name": "grep",
+        "calls": 1,
+        "succeeded": 1,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 17
+      }
+    ]
+  },
+  "activeDays": 1,
+  "streak": 1,
+  "activity": [
+    {
+      "date": "2026-12-02",
+      "steps": 64
+    }
+  ],
+  "models": [
+    {
+      "model": {
+        "id": "moonshotai/kimi-k3.1-pro",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 38,
+      "tokens": {
+        "input": 168686,
+        "output": 26370,
+        "reasoning": 24257,
+        "cache": {
+          "read": 1622016,
+          "write": 0
+        }
+      },
+      "cost": 0.9801016200000002
+    },
+    {
+      "model": {
+        "id": "moonshotai/kimi-k3.1-pro",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 26,
+      "tokens": {
+        "input": 45108,
+        "output": 16958,
+        "reasoning": 16134,
+        "cache": {
+          "read": 597824,
+          "write": 0
+        }
+      },
+      "cost": 0.51366576
+    }
+  ]
+}

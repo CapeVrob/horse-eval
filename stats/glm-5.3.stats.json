@@ -1,0 +1,117 @@
+{
+  "range": {
+    "from": 1796259038581,
+    "to": 1796261764124
+  },
+  "sessions": 3,
+  "subagents": 0,
+  "prompts": 3,
+  "steps": 38,
+  "tokens": {
+    "input": 146525,
+    "output": 53102,
+    "reasoning": 139030,
+    "cache": {
+      "read": 6487296,
+      "write": 0
+    }
+  },
+  "cost": 0.7261722869,
+  "tools": {
+    "mode": "detail",
+    "totals": {
+      "calls": 35,
+      "succeeded": 35,
+      "failed": 0,
+      "unfinished": 0
+    },
+    "usage": [
+      {
+        "name": "edit",
+        "calls": 18,
+        "succeeded": 18,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 11.5
+      },
+      {
+        "name": "shell",
+        "calls": 9,
+        "succeeded": 9,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 70
+      },
+      {
+        "name": "read",
+        "calls": 6,
+        "succeeded": 6,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 9
+      },
+      {
+        "name": "write",
+        "calls": 1,
+        "succeeded": 1,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 11
+      },
+      {
+        "name": "grep",
+        "calls": 1,
+        "succeeded": 1,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 15
+      }
+    ]
+  },
+  "activeDays": 1,
+  "streak": 1,
+  "activity": [
+    {
+      "date": "2026-12-02",
+      "steps": 38
+    }
+  ],
+  "models": [
+    {
+      "model": {
+        "id": "z-ai/glm-5.3",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 36,
+      "tokens": {
+        "input": 146525,
+        "output": 53102,
+        "reasoning": 139030,
+        "cache": {
+          "read": 6487296,
+          "write": 0
+        }
+      },
+      "cost": 0.7261722869
+    },
+    {
+      "model": {
+        "id": "z-ai/glm-5.3",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 2,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "cost": 0
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "range": {
+    "from": 1796259038568,
+    "to": 1796261763947
+  },
+  "sessions": 3,
+  "subagents": 0,
+  "prompts": 3,
+  "steps": 132,
+  "tokens": {
+    "input": 524,
+    "output": 56206,
+    "reasoning": 88113,
+    "cache": {
+      "read": 8237026,
+      "write": 195997
+    }
+  },
+  "cost": 1.0181468329999999,
+  "tools": {
+    "mode": "detail",
+    "totals": {
+      "calls": 135,
+      "succeeded": 133,
+      "failed": 2,
+      "unfinished": 0
+    },
+    "usage": [
+      {
+        "name": "shell",
+        "calls": 72,
+        "succeeded": 72,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 88.5
+      },
+      {
+        "name": "edit",
+        "calls": 48,
+        "succeeded": 47,
+        "failed": 1,
+        "unfinished": 0,
+        "durationP50": 12
+      },
+      {
+        "name": "read",
+        "calls": 7,
+        "succeeded": 6,
+        "failed": 1,
+        "unfinished": 0,
+        "durationP50": 13
+      },
+      {
+        "name": "write",
+        "calls": 6,
+        "succeeded": 6,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 11.5
+      },
+      {
+        "name": "grep",
+        "calls": 2,
+        "succeeded": 2,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 16
+      }
+    ]
+  },
+  "activeDays": 1,
+  "streak": 1,
+  "activity": [
+    {
+      "date": "2026-12-02",
+      "steps": 132
+    }
+  ],
+  "models": [
+    {
+      "model": {
+        "id": "amazon/ergo-1.0",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 81,
+      "tokens": {
+        "input": 324,
+        "output": 34040,
+        "reasoning": 41984,
+        "cache": {
+          "read": 5972672,
+          "write": 105904
+        }
+      },
+      "cost": 0.593951776
+    },
+    {
+      "model": {
+        "id": "amazon/ergo-1.0",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 51,
+      "tokens": {
+        "input": 200,
+        "output": 22166,
+        "reasoning": 46129,
+        "cache": {
+          "read": 2264354,
+          "write": 90093
+        }
+      },
+      "cost": 0.42419505699999993
+    }
+  ]
+}

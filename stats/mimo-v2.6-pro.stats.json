@@ -1,0 +1,109 @@
+{
+  "range": {
+    "from": 1796259038538,
+    "to": 1796261764664
+  },
+  "sessions": 3,
+  "subagents": 0,
+  "prompts": 3,
+  "steps": 191,
+  "tokens": {
+    "input": 490364,
+    "output": 111143,
+    "reasoning": 237339,
+    "cache": {
+      "read": 39240816,
+      "write": 0
+    }
+  },
+  "cost": 3.880209349319998,
+  "tools": {
+    "mode": "detail",
+    "totals": {
+      "calls": 192,
+      "succeeded": 191,
+      "failed": 1,
+      "unfinished": 0
+    },
+    "usage": [
+      {
+        "name": "edit",
+        "calls": 99,
+        "succeeded": 98,
+        "failed": 1,
+        "unfinished": 0,
+        "durationP50": 13
+      },
+      {
+        "name": "shell",
+        "calls": 55,
+        "succeeded": 55,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 4359
+      },
+      {
+        "name": "read",
+        "calls": 32,
+        "succeeded": 32,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 197
+      },
+      {
+        "name": "write",
+        "calls": 6,
+        "succeeded": 6,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 21.5
+      }
+    ]
+  },
+  "activeDays": 1,
+  "streak": 1,
+  "activity": [
+    {
+      "date": "2026-12-02",
+      "steps": 191
+    }
+  ],
+  "models": [
+    {
+      "model": {
+        "id": "xiaomi/mimo-v2.6-pro",
+        "providerID": "openrouter",
+        "variant": "thinking"
+      },
+      "steps": 181,
+      "tokens": {
+        "input": 319278,
+        "output": 76004,
+        "reasoning": 192464,
+        "cache": {
+          "read": 39004944,
+          "write": 0
+        }
+      },
+      "cost": 3.1965236159999986
+    },
+    {
+      "model": {
+        "id": "xiaomi/mimo-v2.6-pro",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 10,
+      "tokens": {
+        "input": 171086,
+        "output": 35139,
+        "reasoning": 44875,
+        "cache": {
+          "read": 235872,
+          "write": 0
+        }
+      },
+      "cost": 0.68368573332
+    }
+  ]
+}

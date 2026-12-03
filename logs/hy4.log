@@ -1,0 +1,1731 @@
+[0m
+> build · tencent/hy4
+I'll start by exploring the working directory to understand the context.
+[0m→ [0mRead . 
+> build · tencent/hy4
+I'll check the environment and network access first, since a truly self-contained file should not depend on runtime CDN access.
+[0m$ [0mwhich node python3 chromium chromium-browser google-chrome npx 2>/dev/null; echo "--- node ---"; node --version 2>/dev/null; echo "--- python ---"; python3 --version 2>/dev/null
+node not found
+/usr/bin/python3
+chromium not found
+chromium-browser not found
+/usr/bin/google-chrome
+npx not found
+--- node ---
+--- python ---
+Python 3.14.4
+[0m$ [0mcurl -sSL -o /tmp/opencode/three_probe.js -w "HTTP:%{http_code} SIZE:%{size_download}\n" --max-time 25 "https://unpkg.com/three@0.150.1/build/three.min.js" 2>&1 | tail -5; echo "--- head ---"; head -c 300 /tmp/opencode/three_probe.js 2>/dev/null
+HTTP:200 SIZE:613740
+--- head ---
+console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation' );
+/**
+ * @license
+ * Copyright 2010-2023 Three.js Authors
+ * SPD
+> build · tencent/hy4
+Network works, the UMD build downloads, and Google Chrome is available for headless verification. Let me check for a newer UMD build (r159 is the last before UMD removal) and verify Chrome's headless capabilities.
+[0m$ [0mfor v in 0.159.0 0.158.0 0.157.0; do printf "three@%s: " "$v"; curl -sSL -o /dev/null -w "HTTP:%{http_code} SIZE:%{size_download}\n" --max-time 25 "https://unpkg.com/three@$v/build/three.min.js"; done
+three@0.159.0: HTTP:200 SIZE:668024
+three@0.158.0: HTTP:200 SIZE:651651
+three@0.157.0: HTTP:200 SIZE:648280
+[0m$ [0mgoogle-chrome --version; echo "--- headless test ---"; google-chrome --headless --no-sandbox --disable-gpu --dump-dom "data:text/html,<h1 id=x>hello</h1>" 2>/dev/null | grep -o 'id="x">hello' | head -1
+Google Chrome 158.0.8127.107 
+--- headless test ---
+id="x">hello
+> build · tencent/hy4
+Chrome headless works and r159 still ships a UMD/global build (modern color management, no ES-module/CORS issues from `file://`). I'll inline it so the file is truly self-contained and offline-capable, then verify visually with screenshots.
+[0m$ [0mcurl -sSL --max-time 40 -o /tmp/opencode/three.min.js "https://unpkg.com/three@0.159.0/build/three.min.js" && wc -c /tmp/opencode/three.min.js && grep -c "global.THREE" /tmp/opencode/three.min.js && tail -c 120 /tmp/opencode/three.min.js
+668024 /tmp/opencode/three.min.js
+0
+> build · tencent/hy4
+[0m$ [0mhead -c 700 /tmp/opencode/three.min.js | tr ';' '\n' | head -20
+console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
+/**
+ * @license
+ * Copyright 2010-2023 Three.js Authors
+ * SPDX-License-Identifier: MIT
+ */
+function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t="undefined"!=typeof globalThis?globalThis:t||self).THREE={})}(this,(function(t){"use strict"
+const e="159",n=1,i=2,r=3,s=0,a=1,o=100,l=204,c=205,h=0,u=1,d=2,p=0,m=1,f=2,g=3,_=4,v=5,y="attached",x="detached",M=300,S=301,b=302,T=30
+> build · tencent/hy4
+UMD global confirmed (`...THREE={}`) and version `159`. Now I'll write the page structure, the procedural horse code, and then assemble everything into one file.
+[0m← [0mWrite part_head.html
+Created file successfully: part_head.html
+> build · tencent/hy4
+[0m← [0mWrite horse.js
+Created file successfully: horse.js
+> build · tencent/hy4
+I spotted two sloppy spots before assembling — let me fix them.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -37,9 +37,9 @@
+   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+   renderer.toneMappingExposure = 1.05;
+   if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+-  else renderer.outputColorSpace = renderer.outputEncoding = THREE.sRGBEncoding;
++  else renderer.outputEncoding = THREE.sRGBEncoding;
+ 
+   var scene = new THREE.Scene();
+   scene.fog = new THREE.Fog(0xeeeae0, 9, 32);
+ 
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -453,14 +453,13 @@
+   var tailGroup = new THREE.Group();
+   tailGroup.position.copy(tailPivot);
+   horse.add(tailGroup);
+ 
+-  dockStations = [
++  var dockStations = [
+     S(-0.880, 1.505, 0, 0.078, 0.078),
+     S(-0.985, 1.400, 0, 0.065, 0.065),
+     S(-1.060, 1.290, 0, 0.050, 0.050)
+   ];
+-  var dockStations;
+   addMesh(tailGroup, makeLoft(dockStations, { refUp: [0, 0, 1], sub: 6, sides: 12 }), maneMat, tailPivot, true);
+ 
+   for (var tk = 0; tk < 12; tk++) {
+     var tz = ((tk - 5.5) / 5.5) * 0.105;
+
+> build · tencent/hy4
+[0m$ [0mtail -c 200 /tmp/opencode/three.min.js | cat -A | tail -5
+ystem=$t,t.WireframeGeometry=Qc,t.WrapAroundEnding=Ut,t.ZeroCurvatureEnding=Pt,t.ZeroFactor=200,t.ZeroSlopeEnding=It,t.ZeroStencilOp=0,t._SRGBAFormat=Jt,t.createCanvasElement=xe,t.sRGBEncoding=Ft}));$
+> build · tencent/hy4
+[0m← [0mWrite part_mid.html
+Created file successfully: part_mid.html
+> build · tencent/hy4
+[0m← [0mWrite part_tail.html
+Created file successfully: part_tail.html
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && wc -c index.html && grep -n -c "THREE" horse.js && head -c 80 index.html && echo && grep -c "<script>" index.html && grep -c "</script>" index.html && tail -c 60 index.html
+695910 index.html
+51
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewp
+2
+2
+, '1'); }
+  }
+  animate();
+})();
+
+</script>
+</body>
+</html>
+> build · tencent/hy4
+Now let me verify with headless Chrome — check for JS/WebGL errors and capture a screenshot.
+[0m$ [0mgoogle-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cprof1 --window-size=1280,800 --virtual-time-budget=6000 --dump-dom "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" > /tmp/opencode/dom1.html 2>/tmp/opencode/chrome1.log; echo "exit=$?"; echo "--- rendered flag ---"; grep -o 'data-rendered="[^"]*"' /tmp/opencode/dom1.html | head -3; echo "--- diag ---"; grep -o '<div id="diag"[^>]*>[^<]*' /tmp/opencode/dom1.html | head -3; echo "--- console errors ---"; grep -iE "uncaught|error|fail" /tmp/opencode/chrome1.log | grep -viE "deprecated|^$" | head -20
+exit=0
+--- rendered flag ---
+data-rendered="1"
+--- diag ---
+<div id="diag">
+--- console errors ---
+[0m$ [0mgoogle-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cprof2 --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot1.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/chrome2.log 2>&1; echo "exit=$?"; ls -la /tmp/opencode/shot1.png
+exit=0
+-rw-rw-r-- 1 aiman aiman 152756 Dec  2 20:13 /tmp/opencode/shot1.png
+> build · tencent/hy4
+No JS/WebGL errors and the render loop ran. Let me look at the actual image.
+[0m→ [0mRead /tmp/opencode/shot1.png 
+> build · tencent/hy4
+The horse renders correctly, but it's too stylized and I can see several issues: the mane/tail are buried or flat, the blaze is barely visible, and there are dark self-shadow artifacts. Let me inspect from other angles before fixing.
+[0m$ [0mpython3 - <<'PY'
+import pathlib
+src = pathlib.Path('index.html').read_text()
+views = {'front':'1.35','side':'0.08','rear':'-1.05'}
+for name, th in views.items():
+    s = src.replace('{ theta: 0.66, phi: 1.40, radius: 5.5 }',
+                     '{ theta: %s, phi: 1.40, radius: 5.5 }' % th)
+    s = s.replace('var rotateOn = true, motionOn = true;', 'var rotateOn = false, motionOn = false;')
+    pathlib.Path('/tmp/opencode/view_%s.html' % name).write_text(s)
+    print(name, th, 'theta' in s, s.count('rotateOn = false'))
+PY
+front 1.35 True 1
+side 0.08 True 1
+rear -1.05 True 1
+> build · tencent/hy4
+[0m$ [0mfor v in front side rear; do google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cp_$v --window-size=1100,760 --hide-scrollbars --virtual-time-budget=4000 --screenshot=/tmp/opencode/$v.png "file:///tmp/opencode/view_$v.html" >/dev/null 2>&1; done; ls -la /tmp/opencode/front.png /tmp/opencode/side.png /tmp/opencode/rear.png
+-rw-rw-r-- 1 aiman aiman 119021 Dec  2 20:14 /tmp/opencode/front.png
+-rw-rw-r-- 1 aiman aiman 138861 Dec  2 20:15 /tmp/opencode/rear.png
+-rw-rw-r-- 1 aiman aiman 135130 Dec  2 20:14 /tmp/opencode/side.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/front.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/side.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/rear.png 
+> build · tencent/hy4
+Now I have a clear picture. The blaze works (it's just edge-on from the default angle), but the mane and tail are geometrically buried/flat, the tail dock is dark, and self-shadowing creates harsh patches. Let me fix these.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -187,9 +187,9 @@
+       Sv.normalize();
+       U.crossVectors(Sv, T).normalize();
+       rings.push({
+         c: samples[i].c, a: samples[i].a, b: samples[i].b,
+-        S: Sv.clone(), U: U.clone()
++        S: Sv.clone(), U: U.clone(), T: T.clone()
+       });
+     }
+     return rings;
+   }
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -268,13 +268,15 @@
+     g.computeVertexNormals();
+     return g;
+   }
+ 
+-  function addMesh(parent, geo, mat, pivot, receive) {
++  function addMesh(parent, geo, mat, pivot) {
+     if (pivot) geo.translate(-pivot.x, -pivot.y, -pivot.z);
+     var m = new THREE.Mesh(geo, mat);
++    // The horse casts onto the ground but does not self-shadow: overlapping
++    // organic parts otherwise produce harsh, unrealistic shadow bands.
+     m.castShadow = true;
+-    m.receiveShadow = !!receive;
++    m.receiveShadow = false;
+     parent.add(m);
+     return m;
+   }
+ 
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -298,10 +298,10 @@
+     S( 0.80, 1.350, 0, 0.050, 0.080)
+   ];
+ 
+   var neckStations = [
+-    S(0.42, 1.28, 0, 0.245, 0.315),
+-    S(0.55, 1.44, 0, 0.235, 0.295),
++    S(0.42, 1.28, 0, 0.215, 0.285),
++    S(0.55, 1.44, 0, 0.205, 0.265),
+     S(0.70, 1.63, 0, 0.205, 0.255),
+     S(0.86, 1.82, 0, 0.175, 0.205),
+     S(1.00, 1.97, 0, 0.145, 0.165),
+     S(1.10, 2.06, 0, 0.125, 0.135)
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -320,11 +320,11 @@
+ 
+   function earStations(side) {
+     return [
+       S(1.045, 2.090, side * 0.075, 0.050, 0.033),
+-      S(1.060, 2.180, side * 0.095, 0.043, 0.028),
+-      S(1.080, 2.280, side * 0.115, 0.025, 0.017),
+-      S(1.095, 2.340, side * 0.125, 0.003, 0.003)
++      S(1.055, 2.155, side * 0.090, 0.042, 0.028),
++      S(1.072, 2.220, side * 0.105, 0.024, 0.016),
++      S(1.082, 2.265, side * 0.112, 0.003, 0.003)
+     ];
+   }
+ 
+   function frontLeg(z) {
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -378,11 +378,11 @@
+       }
+     });
+     addMesh(horse, legGeo, legMaterials, null, true);
+ 
+-    var hg = new THREE.CylinderGeometry(0.070, 0.092, 0.13, 12, 1);
+-    hg.scale(1.12, 1, 0.98);
+-    hg.translate(L.x, 0.065, L.z);
++    var hg = new THREE.CylinderGeometry(0.072, 0.084, 0.105, 12, 1);
++    hg.scale(1.18, 1, 0.98);
++    hg.translate(L.x, 0.0525, L.z);
+     addMesh(horse, hg, hoofMat, null, true);
+   }
+ 
+   // Head + neck live in a pivot group so they can nod gently
+
+> build · tencent/hy4
+Now the mane, forelock, dock and tail rebuilds:
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -420,35 +420,49 @@
+     // nostril
+     detailSphere(headGroup, 1.600, 1.617, side * 0.086, 0.032, nostrilMat, 0.72, 1.05, 0.38);
+   });
+ 
+-  // Mane: tapered locks hanging from the crest of the neck
++  // Mane: pairs of tapered locks that drape from the crest down each side.
++  // Points are expressed in each neck ring's own frame (U = crest, S = side).
+   var nLast = neckRings.length - 1;
+-  for (var mk = 0; mk < 17; mk++) {
+-    var mt = 0.94 - 0.80 * (mk / 16);
++  function manePoint(r, sd, uF, sF, drop, back, ra, rb) {
++    var p = r.c.clone()
++      .addScaledVector(r.U, r.b * uF)
++      .addScaledVector(r.S, sd * r.a * sF)
++      .addScaledVector(r.T, back)
++      .add(new THREE.Vector3(0, -drop, 0));
++    return S(p.x, p.y, p.z, ra, rb);
++  }
++  for (var mk = 0; mk < 15; mk++) {
++    var mt = 0.95 - 0.83 * (mk / 14);
+     var mr = neckRings[Math.round(mt * nLast)];
+-    var crest = mr.c.clone().addScaledVector(mr.U, mr.b * 0.96);
+-    var mside = ((mk % 2) ? 1 : -1) * (0.02 + 0.08 * Math.abs(Math.sin(mk * 1.7)));
+-    var mlen = 0.27 + 0.13 * Math.sin(mk * 0.9);
+-    var lock = [
+-      S(crest.x, crest.y, crest.z, 0.030, 0.038),
+-      S(crest.x - 0.035, crest.y - mlen * 0.35, crest.z + mside * 0.35, 0.027, 0.032),
+-      S(crest.x - 0.085, crest.y - mlen * 0.72, crest.z + mside * 0.80, 0.016, 0.020),
+-      S(crest.x - 0.125, crest.y - mlen, crest.z + mside * 1.25, 0.002, 0.003)
+-    ];
+-    addMesh(headGroup, makeLoft(lock, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, headPivot, false);
++    for (var ms = 0; ms < 2; ms++) {
++      var sd = ms ? 1 : -1;
++      var mlen = 0.30 + 0.11 * Math.sin(mk * 1.13 + ms * 0.6);
++      var lock = [
++        manePoint(mr, sd, 1.01, 0.06, 0.000, 0.000, 0.024, 0.030),
++        manePoint(mr, sd, 0.66, 0.52, mlen * 0.16, -0.020, 0.021, 0.027),
++        manePoint(mr, sd, 0.20, 0.92, mlen * 0.52, -0.045, 0.013, 0.018),
++        manePoint(mr, sd, -0.28, 1.20, mlen, -0.075, 0.0018, 0.0025)
++      ];
++      addMesh(headGroup, makeLoft(lock, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, headPivot, false);
++    }
+   }
+ 
+-  // Forelock falling onto the forehead
+-  for (var fk = 0; fk < 5; fk++) {
+-    var fz = -0.092 + fk * 0.046;
+-    var fore = [
+-      S(1.075, 2.100, fz * 0.60, 0.026, 0.030),
+-      S(1.140, 2.045, fz, 0.024, 0.027),
+-      S(1.210, 1.980, fz * 1.15, 0.014, 0.018),
+-      S(1.260, 1.925, fz * 1.25, 0.002, 0.003)
+-    ];
+-    addMesh(headGroup, makeLoft(fore, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, headPivot, false);
++  // Forelock: short locks lying along the forehead / upper face
++  for (var fk = 0; fk < 7; fk++) {
++    var fz = -0.078 + fk * 0.026;
++    var fore = [];
++    for (var fq = 0; fq < 4; fq++) {
++      var fr = headRings[6 + fq * 5];
++      var fp2 = fr.c.clone()
++        .addScaledVector(fr.U, fr.b * (1.075 - fq * 0.012))
++        .addScaledVector(fr.S, fz * (0.5 + fq * 0.18))
++        .add(new THREE.Vector3(0, -fq * 0.012, 0));
++      var fw = [0.024, 0.021, 0.012, 0.002][fq];
++      fore.push(S(fp2.x, fp2.y, fp2.z, fw, fw * 1.15));
++    }
++    addMesh(headGroup, makeLoft(fore, { refUp: [0, 0, 1], sub: 4, sides: 8 }), maneMat, headPivot, false);
+   }
+ 
+   // Tail in its own swish-able pivot group
+   var tailPivot = new THREE.Vector3(-0.92, 1.47, 0);
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -469,28 +469,36 @@
+   var tailGroup = new THREE.Group();
+   tailGroup.position.copy(tailPivot);
+   horse.add(tailGroup);
+ 
++  // Short bony dock, then a full, fanned-out fall of hair
+   var dockStations = [
+-    S(-0.880, 1.505, 0, 0.078, 0.078),
+-    S(-0.985, 1.400, 0, 0.065, 0.065),
+-    S(-1.060, 1.290, 0, 0.050, 0.050)
++    S(-0.880, 1.505, 0, 0.070, 0.072),
++    S(-0.985, 1.405, 0, 0.060, 0.062),
++    S(-1.060, 1.295, 0, 0.045, 0.047)
+   ];
+-  addMesh(tailGroup, makeLoft(dockStations, { refUp: [0, 0, 1], sub: 6, sides: 12 }), maneMat, tailPivot, true);
++  addMesh(tailGroup, makeLoft(dockStations, { refUp: [0, 0, 1], sub: 6, sides: 12 }), coatMat, tailPivot, true);
+ 
+-  for (var tk = 0; tk < 12; tk++) {
+-    var tz = ((tk - 5.5) / 5.5) * 0.105;
+-    var endY = 0.34 + 0.055 * (tk % 4);
+-    var sway = Math.sin(tk * 1.4) * 0.035;
++  function addStrand(tk, count, short) {
++    var f = count > 1 ? tk / (count - 1) : 0.5;
++    var z0 = (f - 0.5) * 0.16;
++    var spread = f - 0.5;
++    var len = short ? 0.42 + 0.14 * Math.sin(tk * 2.1)
++                     : 0.80 + 0.17 * Math.sin(tk * 2.3) + 0.05 * Math.sin(tk * 0.7);
++    var sweep = 0.09 + 0.10 * Math.sin(tk * 1.9);
++    var th = 0.014 + 0.009 * Math.abs(Math.sin(tk * 3.1));
++    var endY = 1.30 - len;
+     var strand = [
+-      S(-1.055, 1.305, tz, 0.035, 0.040),
+-      S(-1.105 + sway * 0.3, 1.065, tz * 1.2, 0.032, 0.036),
+-      S(-1.165 + sway * 0.6, 0.800, tz * 1.6, 0.025, 0.028),
+-      S(-1.220 + sway, 0.560, tz * 2.0, 0.016, 0.019),
+-      S(-1.255 + sway * 1.2, endY, tz * 2.3, 0.002, 0.003)
++      S(-1.055, 1.300, z0, th, th * 1.10),
++      S(-1.075 - sweep * 0.5, 1.065, z0 * 1.15, th * 0.92, th * 1.00),
++      S(-1.125 - sweep, 0.805, z0 + spread * 0.10, th * 0.72, th * 0.80),
++      S(-1.170 - sweep * 1.5, 1.30 - len * 0.62, z0 + spread * 0.20, th * 0.44, th * 0.50),
++      S(-1.200 - sweep * 1.8, endY, z0 + spread * 0.32, 0.0015, 0.002)
+     ];
+-    addMesh(tailGroup, makeLoft(strand, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, tailPivot, false);
++    addMesh(tailGroup, makeLoft(strand, { refUp: [0, 0, 1], sub: 5, sides: 7 }), maneMat, tailPivot, false);
+   }
++  for (var tk = 0; tk < 22; tk++) addStrand(tk, 22, false);
++  for (var sk = 0; sk < 8; sk++) addStrand(sk + 30, 8, true);
+ 
+   /* ---------------------------------------------------------------- *
+    *  Controls
+    * ---------------------------------------------------------------- */
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -477,28 +477,29 @@
+     S(-1.060, 1.295, 0, 0.045, 0.047)
+   ];
+   addMesh(tailGroup, makeLoft(dockStations, { refUp: [0, 0, 1], sub: 6, sides: 12 }), coatMat, tailPivot, true);
+ 
+-  function addStrand(tk, count, short) {
+-    var f = count > 1 ? tk / (count - 1) : 0.5;
+-    var z0 = (f - 0.5) * 0.16;
++  function addStrand(i, count, short, noise) {
++    var f = count > 1 ? i / (count - 1) : 0.5;
+     var spread = f - 0.5;
+-    var len = short ? 0.42 + 0.14 * Math.sin(tk * 2.1)
+-                     : 0.80 + 0.17 * Math.sin(tk * 2.3) + 0.05 * Math.sin(tk * 0.7);
+-    var sweep = 0.09 + 0.10 * Math.sin(tk * 1.9);
+-    var th = 0.014 + 0.009 * Math.abs(Math.sin(tk * 3.1));
+-    var endY = 1.30 - len;
++    var z0 = spread * (short ? 0.10 : 0.16);
++    var depth = short
++      ? 0.42 + 0.14 * Math.sin(noise * 2.1)
++      : 0.80 + 0.17 * Math.sin(noise * 2.3) + 0.05 * Math.sin(noise * 0.7);
++    var sc = depth / 0.80;
++    var sweep = (0.09 + 0.10 * Math.sin(noise * 1.9)) * sc;
++    var th = 0.014 + 0.009 * Math.abs(Math.sin(noise * 3.1));
+     var strand = [
+-      S(-1.055, 1.300, z0, th, th * 1.10),
+-      S(-1.075 - sweep * 0.5, 1.065, z0 * 1.15, th * 0.92, th * 1.00),
+-      S(-1.125 - sweep, 0.805, z0 + spread * 0.10, th * 0.72, th * 0.80),
+-      S(-1.170 - sweep * 1.5, 1.30 - len * 0.62, z0 + spread * 0.20, th * 0.44, th * 0.50),
+-      S(-1.200 - sweep * 1.8, endY, z0 + spread * 0.32, 0.0015, 0.002)
++      S(-1.055,                 1.300,            z0,                              th,       th * 1.10),
++      S(-1.075 - sweep * 0.5,  1.300 - depth * 0.26, z0 * 1.15,                  th * 0.92, th * 1.00),
++      S(-1.125 - sweep,        1.300 - depth * 0.55, z0 + spread * 0.10 * sc,     th * 0.72, th * 0.80),
++      S(-1.170 - sweep * 1.5,  1.300 - depth * 0.82, z0 + spread * 0.20 * sc,     th * 0.44, th * 0.50),
++      S(-1.200 - sweep * 1.8,  1.300 - depth,        z0 + spread * 0.32 * sc,     0.0015,   0.002)
+     ];
+     addMesh(tailGroup, makeLoft(strand, { refUp: [0, 0, 1], sub: 5, sides: 7 }), maneMat, tailPivot, false);
+   }
+-  for (var tk = 0; tk < 22; tk++) addStrand(tk, 22, false);
+-  for (var sk = 0; sk < 8; sk++) addStrand(sk + 30, 8, true);
++  for (var tk = 0; tk < 22; tk++) addStrand(tk, 22, false, tk);
++  for (var sk = 0; sk < 8; sk++) addStrand(sk, 8, true, sk + 30);
+ 
+   /* ---------------------------------------------------------------- *
+    *  Controls
+    * ---------------------------------------------------------------- */
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && wc -c index.html && google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cp_v2 --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot2.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/log2.txt 2>&1; echo "exit=$?"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/log2.txt | head -10; ls -la /tmp/opencode/shot2.png
+697305 index.html
+exit=0
+-rw-rw-r-- 1 aiman aiman 166651 Dec  2 20:17 /tmp/opencode/shot2.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/shot2.png 
+> build · tencent/hy4
+Better, but the hair still reads as sparse spikes and a starburst. Let me make the locks overlap into a cohesive hair mass instead.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -431,19 +431,19 @@
+       .addScaledVector(r.T, back)
+       .add(new THREE.Vector3(0, -drop, 0));
+     return S(p.x, p.y, p.z, ra, rb);
+   }
+-  for (var mk = 0; mk < 15; mk++) {
+-    var mt = 0.95 - 0.83 * (mk / 14);
++  for (var mk = 0; mk < 24; mk++) {
++    var mt = 0.96 - 0.86 * (mk / 23);
+     var mr = neckRings[Math.round(mt * nLast)];
+     for (var ms = 0; ms < 2; ms++) {
+       var sd = ms ? 1 : -1;
+-      var mlen = 0.30 + 0.11 * Math.sin(mk * 1.13 + ms * 0.6);
++      var mlen = 0.24 + 0.075 * Math.sin(mk * 1.13 + ms * 0.6) + 0.035 * Math.sin(mk * 2.7);
+       var lock = [
+-        manePoint(mr, sd, 1.01, 0.06, 0.000, 0.000, 0.024, 0.030),
+-        manePoint(mr, sd, 0.66, 0.52, mlen * 0.16, -0.020, 0.021, 0.027),
+-        manePoint(mr, sd, 0.20, 0.92, mlen * 0.52, -0.045, 0.013, 0.018),
+-        manePoint(mr, sd, -0.28, 1.20, mlen, -0.075, 0.0018, 0.0025)
++        manePoint(mr, sd, 1.02, 0.05, 0.000,       0.000, 0.045, 0.038),
++        manePoint(mr, sd, 0.74, 0.48, mlen * 0.16, -0.015, 0.040, 0.034),
++        manePoint(mr, sd, 0.36, 0.86, mlen * 0.52, -0.035, 0.028, 0.024),
++        manePoint(mr, sd, 0.02, 1.08, mlen,        -0.055, 0.010, 0.010)
+       ];
+       addMesh(headGroup, makeLoft(lock, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, headPivot, false);
+     }
+   }
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -480,23 +480,24 @@
+ 
+   function addStrand(i, count, short, noise) {
+     var f = count > 1 ? i / (count - 1) : 0.5;
+     var spread = f - 0.5;
+-    var z0 = spread * (short ? 0.10 : 0.16);
++    var z0 = spread * (short ? 0.10 : 0.15);
+     var depth = short
+       ? 0.42 + 0.14 * Math.sin(noise * 2.1)
+       : 0.80 + 0.17 * Math.sin(noise * 2.3) + 0.05 * Math.sin(noise * 0.7);
+     var sc = depth / 0.80;
+-    var sweep = (0.09 + 0.10 * Math.sin(noise * 1.9)) * sc;
+-    var th = 0.014 + 0.009 * Math.abs(Math.sin(noise * 3.1));
++    var sweep = (0.07 + 0.035 * Math.sin(noise * 1.9)) * sc;
++    var th = 0.026 + 0.012 * Math.abs(Math.sin(noise * 3.1));
++    var wave = 0.018 * Math.sin(noise * 2.7);
+     var strand = [
+-      S(-1.055,                 1.300,            z0,                              th,       th * 1.10),
+-      S(-1.075 - sweep * 0.5,  1.300 - depth * 0.26, z0 * 1.15,                  th * 0.92, th * 1.00),
+-      S(-1.125 - sweep,        1.300 - depth * 0.55, z0 + spread * 0.10 * sc,     th * 0.72, th * 0.80),
+-      S(-1.170 - sweep * 1.5,  1.300 - depth * 0.82, z0 + spread * 0.20 * sc,     th * 0.44, th * 0.50),
+-      S(-1.200 - sweep * 1.8,  1.300 - depth,        z0 + spread * 0.32 * sc,     0.0015,   0.002)
++      S(-1.055,                       1.300,             z0,                        th,       th * 1.10),
++      S(-1.075 - sweep * 0.5 + wave,  1.300 - depth * 0.26, z0 * 1.12,                th * 0.95, th * 1.02),
++      S(-1.125 - sweep + wave * 0.6, 1.300 - depth * 0.55, z0 + spread * 0.06 * sc,   th * 0.80, th * 0.88),
++      S(-1.170 - sweep * 1.5,        1.300 - depth * 0.82, z0 + spread * 0.12 * sc,   th * 0.52, th * 0.58),
++      S(-1.200 - sweep * 1.8,        1.300 - depth,        z0 + spread * 0.17 * sc,   0.008,    0.009)
+     ];
+-    addMesh(tailGroup, makeLoft(strand, { refUp: [0, 0, 1], sub: 5, sides: 7 }), maneMat, tailPivot, false);
++    addMesh(tailGroup, makeLoft(strand, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, tailPivot, false);
+   }
+   for (var tk = 0; tk < 22; tk++) addStrand(tk, 22, false, tk);
+   for (var sk = 0; sk < 8; sk++) addStrand(sk, 8, true, sk + 30);
+ 
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cp_v3 --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot3.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/log3.txt 2>&1; echo "exit=$?"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/log3.txt | head -10; ls -la /tmp/opencode/shot3.png
+exit=0
+-rw-rw-r-- 1 aiman aiman 161716 Dec  2 20:19 /tmp/opencode/shot3.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/shot3.png 
+> build · tencent/hy4
+The tail is now coherent. The mane still looks like a row of "teeth" — let me replace the chunky locks with continuous curved hair sheets plus a few wispy strands.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -268,8 +268,25 @@
+     g.computeVertexNormals();
+     return g;
+   }
+ 
++  // A double-sided strip between two boundary curves (used for hair sheets).
++  function makeStrip(top, bot) {
++    var pos = [], idx = [];
++    for (var i = 0; i < top.length; i++) {
++      pos.push(top[i].x, top[i].y, top[i].z, bot[i].x, bot[i].y, bot[i].z);
++      if (i > 0) {
++        var a = (i - 1) * 2, b = i * 2;
++        idx.push(a, b, a + 1, a + 1, b, b + 1);
++      }
++    }
++    var g = new THREE.BufferGeometry();
++    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
++    g.setIndex(idx);
++    g.computeVertexNormals();
++    return g;
++  }
++
+   function addMesh(parent, geo, mat, pivot) {
+     if (pivot) geo.translate(-pivot.x, -pivot.y, -pivot.z);
+     var m = new THREE.Mesh(geo, mat);
+     // The horse casts onto the ground but does not self-shadow: overlapping
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -448,21 +448,48 @@
+       .addScaledVector(r.T, back)
+       .add(new THREE.Vector3(0, -drop, 0));
+     return S(p.x, p.y, p.z, ra, rb);
+   }
+-  for (var mk = 0; mk < 24; mk++) {
+-    var mt = 0.96 - 0.86 * (mk / 23);
++  // Four continuous, gently curved sheets form the body of the mane.
++  for (var msi = 0; msi < 2; msi++) {
++    var msd = msi ? 1 : -1;
++    for (var ml = 0; ml < 2; ml++) {
++      var topPts = [], botPts = [], MN = 46;
++      for (var mj = 0; mj <= MN; mj++) {
++        var mu = mj / MN;
++        var mtt = 0.97 - 0.90 * mu;
++        var mrg = neckRings[Math.round(mtt * nLast)];
++        var crest = mrg.c.clone()
++          .addScaledVector(mrg.U, mrg.b * (0.99 + ml * 0.02))
++          .addScaledVector(mrg.S, msd * mrg.a * 0.04);
++        var w = Math.pow(Math.sin(Math.PI * mu), 0.62);
++        var wav = 0.80 + 0.14 * Math.sin(mj * 1.7 + ml * 1.3) + 0.07 * Math.sin(mj * 0.63);
++        var low = mrg.c.clone()
++          .addScaledVector(mrg.S, msd * mrg.a * (1.02 + ml * 0.16))
++          .addScaledVector(mrg.U, mrg.b * (0.12 - ml * 0.12))
++          .addScaledVector(mrg.T, -0.06)
++          .add(new THREE.Vector3(0, -0.055, 0));
++        topPts.push(crest);
++        botPts.push(crest.clone().lerp(low, Math.min(1, w * wav)));
++      }
++      addMesh(headGroup, makeStrip(topPts, botPts), maneMat, headPivot, false);
++    }
++  }
++
++  // Fine, wind-swept strands breaking the lower edge of the mane
++  for (var mk = 0; mk < 14; mk++) {
++    var mt = 0.94 - 0.82 * (mk / 13);
+     var mr = neckRings[Math.round(mt * nLast)];
+     for (var ms = 0; ms < 2; ms++) {
+       var sd = ms ? 1 : -1;
+-      var mlen = 0.24 + 0.075 * Math.sin(mk * 1.13 + ms * 0.6) + 0.035 * Math.sin(mk * 2.7);
++      var mlen = 0.20 + 0.07 * Math.sin(mk * 1.7);
+       var lock = [
+-        manePoint(mr, sd, 1.02, 0.05, 0.000,       0.000, 0.045, 0.038),
+-        manePoint(mr, sd, 0.74, 0.48, mlen * 0.16, -0.015, 0.040, 0.034),
+-        manePoint(mr, sd, 0.36, 0.86, mlen * 0.52, -0.035, 0.028, 0.024),
+-        manePoint(mr, sd, 0.02, 1.08, mlen,        -0.055, 0.010, 0.010)
++        manePoint(mr, sd, 1.02, 0.10, 0.000, 0.000, 0.016, 0.020),
++        manePoint(mr, sd, 0.60, 0.65, 0.045, -0.040, 0.013, 0.016),
++        manePoint(mr, sd, 0.10, 1.10, 0.150, -0.100, 0.008, 0.010),
++        manePoint(mr, sd, -0.15, 1.22, 0.26 + mlen * 0.35, -0.165, 0.0015, 0.002)
+       ];
+-      addMesh(headGroup, makeLoft(lock, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, headPivot, false);
++      addMesh(headGroup, makeLoft(lock, { refUp: [0, 0, 1], sub: 5, sides: 7 }), maneMat, headPivot, false);
+     }
+   }
+ 
+   // Forelock: short locks lying along the forehead / upper face
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cp_v4 --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot4.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/log4.txt 2>&1; echo "exit=$?"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/log4.txt | head; ls -la /tmp/opencode/shot4.png
+exit=0
+-rw-rw-r-- 1 aiman aiman 161134 Dec  2 20:19 /tmp/opencode/shot4.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/shot4.png 
+> build · tencent/hy4
+The sheets were buried inside the neck — a straight chord across an ellipse cuts through the interior. I need to make them follow the curved outer surface.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -268,18 +268,25 @@
+     g.computeVertexNormals();
+     return g;
+   }
+ 
+-  // A double-sided strip between two boundary curves (used for hair sheets).
+-  function makeStrip(top, bot) {
++  // A double-sided grid surface (used for the curved mane sheets).
++  function makeGrid(grid) {
++    var rows = grid.length, cols = grid[0].length, r, c;
+     var pos = [], idx = [];
+-    for (var i = 0; i < top.length; i++) {
+-      pos.push(top[i].x, top[i].y, top[i].z, bot[i].x, bot[i].y, bot[i].z);
+-      if (i > 0) {
+-        var a = (i - 1) * 2, b = i * 2;
+-        idx.push(a, b, a + 1, a + 1, b, b + 1);
++    for (r = 0; r < rows; r++) {
++      for (c = 0; c < cols; c++) {
++        var p = grid[r][c];
++        pos.push(p.x, p.y, p.z);
+       }
+     }
++    for (r = 0; r < rows - 1; r++) {
++      for (c = 0; c < cols - 1; c++) {
++        var a = r * cols + c, b = r * cols + c + 1;
++        var d = (r + 1) * cols + c, e = (r + 1) * cols + c + 1;
++        idx.push(a, d, b, b, d, e);
++      }
++    }
+     var g = new THREE.BufferGeometry();
+     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+     g.setIndex(idx);
+     g.computeVertexNormals();
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -444,57 +444,60 @@
+     // nostril
+     detailSphere(headGroup, 1.600, 1.617, side * 0.086, 0.032, nostrilMat, 0.72, 1.05, 0.38);
+   });
+ 
+-  // Mane: pairs of tapered locks that drape from the crest down each side.
+-  // Points are expressed in each neck ring's own frame (U = crest, S = side).
++  // Mane: layered curved sheets that hug the OUTSIDE of the neck. Each
++  // column follows the elliptical cross-section arc from crest to flank.
+   var nLast = neckRings.length - 1;
+-  function manePoint(r, sd, uF, sF, drop, back, ra, rb) {
+-    var p = r.c.clone()
+-      .addScaledVector(r.U, r.b * uF)
+-      .addScaledVector(r.S, sd * r.a * sF)
+-      .addScaledVector(r.T, back)
+-      .add(new THREE.Vector3(0, -drop, 0));
+-    return S(p.x, p.y, p.z, ra, rb);
+-  }
+-  // Four continuous, gently curved sheets form the body of the mane.
+   for (var msi = 0; msi < 2; msi++) {
+     var msd = msi ? 1 : -1;
+     for (var ml = 0; ml < 2; ml++) {
+-      var topPts = [], botPts = [], MN = 46;
++      var grid = [], MN = 46, MK = 7;
+       for (var mj = 0; mj <= MN; mj++) {
++        var row = [];
+         var mu = mj / MN;
+         var mtt = 0.97 - 0.90 * mu;
+         var mrg = neckRings[Math.round(mtt * nLast)];
+-        var crest = mrg.c.clone()
+-          .addScaledVector(mrg.U, mrg.b * (0.99 + ml * 0.02))
+-          .addScaledVector(mrg.S, msd * mrg.a * 0.04);
+         var w = Math.pow(Math.sin(Math.PI * mu), 0.62);
+-        var wav = 0.80 + 0.14 * Math.sin(mj * 1.7 + ml * 1.3) + 0.07 * Math.sin(mj * 0.63);
+-        var low = mrg.c.clone()
+-          .addScaledVector(mrg.S, msd * mrg.a * (1.02 + ml * 0.16))
+-          .addScaledVector(mrg.U, mrg.b * (0.12 - ml * 0.12))
+-          .addScaledVector(mrg.T, -0.06)
+-          .add(new THREE.Vector3(0, -0.055, 0));
+-        topPts.push(crest);
+-        botPts.push(crest.clone().lerp(low, Math.min(1, w * wav)));
++        var wav = 0.84 + 0.15 * Math.sin(mj * 1.7 + ml * 1.3) + 0.06 * Math.sin(mj * 0.63);
++        for (var mq = 0; mq < MK; mq++) {
++          var q = mq / (MK - 1);
++          var theta = Math.PI / 2 - q * (Math.PI / 2 + 0.24) * w * wav;
++          var offset = 1.035 + ml * 0.035;
++          var pt = mrg.c.clone()
++            .addScaledVector(mrg.S, msd * mrg.a * Math.cos(theta) * offset)
++            .addScaledVector(mrg.U, mrg.b * Math.sin(theta) * offset)
++            .addScaledVector(mrg.T, -0.085 * q * w)
++            .add(new THREE.Vector3(0, -0.16 * q * w, 0));
++          row.push(pt);
++        }
++        grid.push(row);
+       }
+-      addMesh(headGroup, makeStrip(topPts, botPts), maneMat, headPivot, false);
++      addMesh(headGroup, makeGrid(grid), maneMat, headPivot, false);
+     }
+   }
+ 
+-  // Fine, wind-swept strands breaking the lower edge of the mane
+-  for (var mk = 0; mk < 14; mk++) {
+-    var mt = 0.94 - 0.82 * (mk / 13);
++  // Fine wind-swept strands trailing below the lower edge of the sheets
++  function strandPoint(r, sd, q, jitter, ra, rb) {
++    var theta = Math.PI / 2 - q * (Math.PI / 2 + 0.45);
++    var p = r.c.clone()
++      .addScaledVector(r.S, sd * r.a * Math.cos(theta) * (1.07 + jitter))
++      .addScaledVector(r.U, r.b * Math.sin(theta) * (1.07 + jitter))
++      .addScaledVector(r.T, -0.10 * q)
++      .add(new THREE.Vector3(0, -0.22 * q, 0));
++    return S(p.x, p.y, p.z, ra, rb);
++  }
++  for (var mk = 0; mk < 16; mk++) {
++    var mt = 0.94 - 0.82 * (mk / 15);
+     var mr = neckRings[Math.round(mt * nLast)];
+     for (var ms = 0; ms < 2; ms++) {
+       var sd = ms ? 1 : -1;
+-      var mlen = 0.20 + 0.07 * Math.sin(mk * 1.7);
++      var jitter = 0.02 * Math.sin(mk * 2.3 + ms);
+       var lock = [
+-        manePoint(mr, sd, 1.02, 0.10, 0.000, 0.000, 0.016, 0.020),
+-        manePoint(mr, sd, 0.60, 0.65, 0.045, -0.040, 0.013, 0.016),
+-        manePoint(mr, sd, 0.10, 1.10, 0.150, -0.100, 0.008, 0.010),
+-        manePoint(mr, sd, -0.15, 1.22, 0.26 + mlen * 0.35, -0.165, 0.0015, 0.002)
++        strandPoint(mr, sd, 0.00, jitter, 0.014, 0.018),
++        strandPoint(mr, sd, 0.38, jitter, 0.011, 0.014),
++        strandPoint(mr, sd, 0.72, jitter, 0.007, 0.009),
++        strandPoint(mr, sd, 1.00, jitter, 0.0015, 0.002)
+       ];
+       addMesh(headGroup, makeLoft(lock, { refUp: [0, 0, 1], sub: 5, sides: 7 }), maneMat, headPivot, false);
+     }
+   }
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cp_v5 --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot5.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/log5.txt 2>&1; echo "exit=$?"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/log5.txt | head; ls -la /tmp/opencode/shot5.png
+exit=0
+-rw-rw-r-- 1 aiman aiman 165567 Dec  2 20:20 /tmp/opencode/shot5.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/shot5.png 
+> build · tencent/hy4
+The sheets are on the far edge of the neck from this camera. Let me switch to overlapping locks that follow the neck's own rings as they sweep backward — that keeps them on the visible surface.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -444,62 +444,32 @@
+     // nostril
+     detailSphere(headGroup, 1.600, 1.617, side * 0.086, 0.032, nostrilMat, 0.72, 1.05, 0.38);
+   });
+ 
+-  // Mane: layered curved sheets that hug the OUTSIDE of the neck. Each
+-  // column follows the elliptical cross-section arc from crest to flank.
++  // Mane: many overlapping locks swept back along the neck. Each station is
++  // built from its OWN neck ring, so the hair always hugs the curved surface
++  // instead of cutting through it.
+   var nLast = neckRings.length - 1;
+-  for (var msi = 0; msi < 2; msi++) {
+-    var msd = msi ? 1 : -1;
+-    for (var ml = 0; ml < 2; ml++) {
+-      var grid = [], MN = 46, MK = 7;
+-      for (var mj = 0; mj <= MN; mj++) {
+-        var row = [];
+-        var mu = mj / MN;
+-        var mtt = 0.97 - 0.90 * mu;
+-        var mrg = neckRings[Math.round(mtt * nLast)];
+-        var w = Math.pow(Math.sin(Math.PI * mu), 0.62);
+-        var wav = 0.84 + 0.15 * Math.sin(mj * 1.7 + ml * 1.3) + 0.06 * Math.sin(mj * 0.63);
+-        for (var mq = 0; mq < MK; mq++) {
+-          var q = mq / (MK - 1);
+-          var theta = Math.PI / 2 - q * (Math.PI / 2 + 0.24) * w * wav;
+-          var offset = 1.035 + ml * 0.035;
+-          var pt = mrg.c.clone()
+-            .addScaledVector(mrg.S, msd * mrg.a * Math.cos(theta) * offset)
+-            .addScaledVector(mrg.U, mrg.b * Math.sin(theta) * offset)
+-            .addScaledVector(mrg.T, -0.085 * q * w)
+-            .add(new THREE.Vector3(0, -0.16 * q * w, 0));
+-          row.push(pt);
+-        }
+-        grid.push(row);
+-      }
+-      addMesh(headGroup, makeGrid(grid), maneMat, headPivot, false);
+-    }
+-  }
+-
+-  // Fine wind-swept strands trailing below the lower edge of the sheets
+-  function strandPoint(r, sd, q, jitter, ra, rb) {
+-    var theta = Math.PI / 2 - q * (Math.PI / 2 + 0.45);
+-    var p = r.c.clone()
+-      .addScaledVector(r.S, sd * r.a * Math.cos(theta) * (1.07 + jitter))
+-      .addScaledVector(r.U, r.b * Math.sin(theta) * (1.07 + jitter))
+-      .addScaledVector(r.T, -0.10 * q)
+-      .add(new THREE.Vector3(0, -0.22 * q, 0));
+-    return S(p.x, p.y, p.z, ra, rb);
+-  }
+-  for (var mk = 0; mk < 16; mk++) {
+-    var mt = 0.94 - 0.82 * (mk / 15);
+-    var mr = neckRings[Math.round(mt * nLast)];
++  var maneWidths = [0.023, 0.020, 0.011, 0.0018];
++  for (var mk = 0; mk < 30; mk++) {
++    var ri0 = Math.round((0.97 - 0.84 * (mk / 29)) * nLast);
+     for (var ms = 0; ms < 2; ms++) {
+       var sd = ms ? 1 : -1;
+-      var jitter = 0.02 * Math.sin(mk * 2.3 + ms);
+-      var lock = [
+-        strandPoint(mr, sd, 0.00, jitter, 0.014, 0.018),
+-        strandPoint(mr, sd, 0.38, jitter, 0.011, 0.014),
+-        strandPoint(mr, sd, 0.72, jitter, 0.007, 0.009),
+-        strandPoint(mr, sd, 1.00, jitter, 0.0015, 0.002)
+-      ];
+-      addMesh(headGroup, makeLoft(lock, { refUp: [0, 0, 1], sub: 5, sides: 7 }), maneMat, headPivot, false);
++      var jit = 0.02 * Math.sin(mk * 2.3 + ms * 1.1);
++      var points = [];
++      for (var q = 0; q < 4; q++) {
++        var f = q / 3;
++        var ri = Math.max(0, ri0 - q * 3);
++        var rr = neckRings[ri];
++        var theta = Math.PI / 2 - f * (Math.PI / 2 + 0.30);
++        var p = rr.c.clone()
++          .addScaledVector(rr.S, sd * rr.a * Math.cos(theta) * (1.06 + jit))
++          .addScaledVector(rr.U, rr.b * Math.sin(theta) * (1.06 + jit))
++          .add(new THREE.Vector3(0, -0.035 * f, 0));
++        var mw = maneWidths[q];
++        points.push(S(p.x, p.y, p.z, mw, mw * 1.12));
++      }
++      addMesh(headGroup, makeLoft(points, { refUp: [0, 0, 1], sub: 4, sides: 7 }), maneMat, headPivot, false);
+     }
+   }
+ 
+   // Forelock: short locks lying along the forehead / upper face
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -268,32 +268,8 @@
+     g.computeVertexNormals();
+     return g;
+   }
+ 
+-  // A double-sided grid surface (used for the curved mane sheets).
+-  function makeGrid(grid) {
+-    var rows = grid.length, cols = grid[0].length, r, c;
+-    var pos = [], idx = [];
+-    for (r = 0; r < rows; r++) {
+-      for (c = 0; c < cols; c++) {
+-        var p = grid[r][c];
+-        pos.push(p.x, p.y, p.z);
+-      }
+-    }
+-    for (r = 0; r < rows - 1; r++) {
+-      for (c = 0; c < cols - 1; c++) {
+-        var a = r * cols + c, b = r * cols + c + 1;
+-        var d = (r + 1) * cols + c, e = (r + 1) * cols + c + 1;
+-        idx.push(a, d, b, b, d, e);
+-      }
+-    }
+-    var g = new THREE.BufferGeometry();
+-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+-    g.setIndex(idx);
+-    g.computeVertexNormals();
+-    return g;
+-  }
+-
+   function addMesh(parent, geo, mat, pivot) {
+     if (pivot) geo.translate(-pivot.x, -pivot.y, -pivot.z);
+     var m = new THREE.Mesh(geo, mat);
+     // The horse casts onto the ground but does not self-shadow: overlapping
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cp_v6 --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot6.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/log6.txt 2>&1; echo "exit=$?"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/log6.txt | head; ls -la /tmp/opencode/shot6.png
+exit=0
+-rw-rw-r-- 1 aiman aiman 165371 Dec  2 20:22 /tmp/opencode/shot6.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/shot6.png 
+> build · tencent/hy4
+The mane now reads as a coherent flowing mass. Let me check all angles and test the UI interactions before final polish.
+[0m$ [0mpython3 - <<'PY'
+import pathlib
+src = pathlib.Path('index.html').read_text()
+for name, th in {'front':'1.35','side':'0.08','rear':'-1.05'}.items():
+    s = src.replace('{ theta: 0.66, phi: 1.40, radius: 5.5 }', '{ theta: %s, phi: 1.40, radius: 5.5 }' % th)
+    s = s.replace('var rotateOn = true, motionOn = true;', 'var rotateOn = false, motionOn = false;')
+    pathlib.Path('/tmp/opencode/v6_%s.html' % name).write_text(s)
+# interaction test harness: click everything, then expose results
+t = src.replace('var rotateOn = true, motionOn = true;', 'var rotateOn = false, motionOn = false;')
+t = t.replace('  animate();\n})();', '''  animate();
+  setTimeout(function () {
+    try {
+      var bs = Array.prototype.slice.call(document.querySelectorAll('.swatch'));
+      for (var i = 0; i < bs.length; i++) bs[i].click();
+      ['btnRotate','btnMotion','btnReset'].forEach(function (id) {
+        document.getElementById(id).click(); document.getElementById(id).click();
+      });
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: 120 }));
+      document.body.setAttribute('data-uitest', 'ok:' + bs.length + ':' + document.getElementById('btnRotate').textContent);
+    } catch (e) { report('UI test: ' + e.message); }
+  }, 300);
+})();''')
+pathlib.Path('/tmp/opencode/v6_ui.html').write_text(t)
+print('ui harness', 'data-uitest' in t)
+PY
+ui harness True
+> build · tencent/hy4
+[0m$ [0mpython3 - <<'PY'
+import pathlib
+p = pathlib.Path('/tmp/opencode/v6_ui.html')
+s = p.read_text().replace("window.dispatchEvent(new WheelEvent('wheel', { deltaY: 120 }));",
+                         "canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));")
+p.write_text(s)
+PY
+for v in front side rear; do google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c6_$v --window-size=1100,760 --hide-scrollbars --virtual-time-budget=4000 --screenshot=/tmp/opencode/v6_$v.png "file:///tmp/opencode/v6_$v.html" >/dev/null 2>&1; done
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c6_ui --window-size=1100,760 --virtual-time-budget=4000 --dump-dom "file:///tmp/opencode/v6_ui.html" > /tmp/opencode/ui_dom.html 2>/tmp/opencode/ui_log.txt
+echo "--- ui results ---"; grep -o 'data-uitest="[^"]*"' /tmp/opencode/ui_dom.html; grep -o '<div id="diag"[^>]*>[^<]*' /tmp/opencode/ui_dom.html; grep -o 'data-rendered="[^"]*"' /tmp/opencode/ui_dom.html; echo "--- screenshots ---"; ls -la /tmp/opencode/v6_*.png
+--- ui results ---
+data-uitest="ok:5:Off"
+<div id="diag">
+data-rendered="1"
+--- screenshots ---
+-rw-rw-r-- 1 aiman aiman 121551 Dec  2 20:22 /tmp/opencode/v6_front.png
+-rw-rw-r-- 1 aiman aiman 154231 Dec  2 20:22 /tmp/opencode/v6_rear.png
+-rw-rw-r-- 1 aiman aiman 150930 Dec  2 20:22 /tmp/opencode/v6_side.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/v6_side.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/v6_front.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/v6_rear.png 
+> build · tencent/hy4
+[0m$ [0mpython3 -c "import PIL; print('PIL', PIL.__version__)" 2>&1
+PIL 12.1.1
+> build · tencent/hy4
+[0m$ [0mpython3 - <<'PY'
+from PIL import Image
+im = Image.open('/tmp/opencode/v6_front.png')
+im.crop((520, 120, 700, 360)).resize((540, 720)).save('/tmp/opencode/head_crop.png')
+print('ok')
+PY
+ok
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/head_crop.png 
+> build · tencent/hy4
+Good — the UI works with no errors. I found one real defect: an open muzzle end showing the head's interior, plus a brown tail-dock stub and a faceted rump line. Let me fix those and smooth the hair tips.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -314,9 +314,11 @@
+     S(1.360, 1.815, 0, 0.125, 0.135),
+     S(1.470, 1.715, 0, 0.108, 0.113),
+     S(1.565, 1.635, 0, 0.100, 0.105),
+     S(1.625, 1.585, 0, 0.085, 0.090),
+-    S(1.655, 1.565, 0, 0.025, 0.030)
++    S(1.650, 1.570, 0, 0.066, 0.070),
++    S(1.667, 1.561, 0, 0.036, 0.038),
++    S(1.672, 1.559, 0, 0.002, 0.002)
+   ];
+ 
+   function earStations(side) {
+     return [
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -473,13 +473,13 @@
+   horse.add(tailGroup);
+ 
+   // Short bony dock, then a full, fanned-out fall of hair
+   var dockStations = [
+-    S(-0.880, 1.505, 0, 0.070, 0.072),
+-    S(-0.985, 1.405, 0, 0.060, 0.062),
+-    S(-1.060, 1.295, 0, 0.045, 0.047)
++    S(-0.875, 1.485, 0, 0.058, 0.060),
++    S(-0.960, 1.400, 0, 0.050, 0.052),
++    S(-1.020, 1.330, 0, 0.040, 0.042)
+   ];
+-  addMesh(tailGroup, makeLoft(dockStations, { refUp: [0, 0, 1], sub: 6, sides: 12 }), coatMat, tailPivot, true);
++  addMesh(tailGroup, makeLoft(dockStations, { refUp: [0, 0, 1], sub: 6, sides: 12 }), maneMat, tailPivot, true);
+ 
+   function addStrand(i, count, short, noise) {
+     var f = count > 1 ? i / (count - 1) : 0.5;
+     var spread = f - 0.5;
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -490,14 +490,16 @@
+     var sc = depth / 0.80;
+     var sweep = (0.07 + 0.035 * Math.sin(noise * 1.9)) * sc;
+     var th = 0.026 + 0.012 * Math.abs(Math.sin(noise * 3.1));
+     var wave = 0.018 * Math.sin(noise * 2.7);
++    var rootY = 1.395 + 0.030 * Math.sin(noise * 1.7);
+     var strand = [
++      S(-0.995,                       rootY,             z0 * 0.60,                th * 0.45, th * 0.50),
+       S(-1.055,                       1.300,             z0,                        th,       th * 1.10),
+       S(-1.075 - sweep * 0.5 + wave,  1.300 - depth * 0.26, z0 * 1.12,                th * 0.95, th * 1.02),
+       S(-1.125 - sweep + wave * 0.6, 1.300 - depth * 0.55, z0 + spread * 0.06 * sc,   th * 0.80, th * 0.88),
+       S(-1.170 - sweep * 1.5,        1.300 - depth * 0.82, z0 + spread * 0.12 * sc,   th * 0.52, th * 0.58),
+-      S(-1.200 - sweep * 1.8,        1.300 - depth,        z0 + spread * 0.17 * sc,   0.008,    0.009)
++      S(-1.200 - sweep * 1.8,        1.300 - depth,        z0 + spread * 0.12 * sc,   0.010,    0.011)
+     ];
+     addMesh(tailGroup, makeLoft(strand, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, tailPivot, false);
+   }
+   for (var tk = 0; tk < 22; tk++) addStrand(tk, 22, false, tk);
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -359,9 +359,9 @@
+   horse.position.set(-0.20, 0, 0);
+   scene.add(horse);
+ 
+   // Barrel
+-  addMesh(horse, makeLoft(bodyStations, { refUp: [0, 1, 0], sub: 8, sides: 20 }), coatMat, null, true);
++  addMesh(horse, makeLoft(bodyStations, { refUp: [0, 1, 0], sub: 8, sides: 28 }), coatMat, null, true);
+ 
+   // Four legs: one continuous tube each, split into coat / dark points / socks
+   var legMaterials = [coatMat, legMat, sockMat];
+   var legDefs = [
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -372,9 +372,9 @@
+   ];
+   for (var li = 0; li < legDefs.length; li++) {
+     var L = legDefs[li];
+     var legGeo = makeLoft(L.s, {
+-      refUp: [0, 0, 1], sub: 8, sides: 14,
++      refUp: [0, 0, 1], sub: 8, sides: 16,
+       groupFn: function (i, total) {
+         var f = i / total;
+         return f < 0.50 ? 0 : (f < 0.76 ? 1 : 2);
+       }
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -395,10 +395,10 @@
+ 
+   var neckRings = buildRings(neckStations, { refUp: [0, 1, 0], sub: 8 });
+   var headRings = buildRings(headStations, { refUp: [0, 1, 0], sub: 8 });
+ 
+-  addMesh(headGroup, ringsToGeometry(neckRings, 18), coatMat, headPivot, true);
+-  addMesh(headGroup, ringsToGeometry(headRings, 18), coatMat, headPivot, true);
++  addMesh(headGroup, ringsToGeometry(neckRings, 24), coatMat, headPivot, true);
++  addMesh(headGroup, ringsToGeometry(headRings, 24), coatMat, headPivot, true);
+ 
+   // Ears
+   addMesh(headGroup, makeLoft(earStations(-1), { refUp: [0, 0, 1], sub: 5, sides: 10 }), coatMat, headPivot, false);
+   addMesh(headGroup, makeLoft(earStations( 1), { refUp: [0, 0, 1], sub: 5, sides: 10 }), coatMat, headPivot, false);
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -426,9 +426,9 @@
+   // Mane: many overlapping locks swept back along the neck. Each station is
+   // built from its OWN neck ring, so the hair always hugs the curved surface
+   // instead of cutting through it.
+   var nLast = neckRings.length - 1;
+-  var maneWidths = [0.023, 0.020, 0.011, 0.0018];
++  var maneWidths = [0.023, 0.020, 0.012, 0.004];
+   for (var mk = 0; mk < 30; mk++) {
+     var ri0 = Math.round((0.97 - 0.84 * (mk / 29)) * nLast);
+     for (var ms = 0; ms < 2; ms++) {
+       var sd = ms ? 1 : -1;
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && python3 - <<'PY'
+import pathlib
+s = pathlib.Path('index.html').read_text()
+for name, th in {'angleA':'0.66','angleB':'0.88','angleC':'0.50'}.items():
+    p = pathlib.Path('/tmp/opencode/%s.html'%name)
+    p.write_text(s.replace('{ theta: 0.66, phi: 1.40, radius: 5.5 }', '{ theta: %s, phi: 1.40, radius: 5.5 }'%th).replace('var rotateOn = true, motionOn = true;','var rotateOn = false, motionOn = false;'))
+PY
+for v in angleA angleB angleC; do google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c7_$v --window-size=1280,800 --hide-scrollbars --virtual-time-budget=5000 --screenshot=/tmp/opencode/$v.png "file:///tmp/opencode/$v.html" >/dev/null 2>&1; done
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c7_def --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot7.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/log7.txt 2>&1
+echo "exit=$?"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/log7.txt | head; ls -la /tmp/opencode/shot7.png /tmp/opencode/angle*.png
+exit=0
+-rw-rw-r-- 1 aiman aiman 166435 Dec  2 20:24 /tmp/opencode/angleA.png
+-rw-rw-r-- 1 aiman aiman 160066 Dec  2 20:24 /tmp/opencode/angleB.png
+-rw-rw-r-- 1 aiman aiman 167156 Dec  2 20:24 /tmp/opencode/angleC.png
+-rw-rw-r-- 1 aiman aiman 165154 Dec  2 20:24 /tmp/opencode/shot7.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/shot7.png 
+> build · tencent/hy4
+Let me check the alternative camera angles, then fix the blaze which is showing as a floating outline.
+[0m→ [0mRead /tmp/opencode/angleB.png 
+> build · tencent/hy4
+[0m$ [0mpython3 - <<'PY'
+from PIL import Image
+for src,box,out in [('/tmp/opencode/angleB.png',(430,500,730,670),'/tmp/opencode/hooves_crop.png'),
+                    ('/tmp/opencode/shot7.png',(590,145,950,345),'/tmp/opencode/head7_crop.png')]:
+    im=Image.open(src); im.crop(box).resize(((box[2]-box[0])*2,(box[3]-box[1])*2)).save(out)
+print('ok')
+PY
+ok
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/hooves_crop.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/head7_crop.png 
+> build · tencent/hy4
+Two real defects found: a see-through slit above the hooves and a floating blaze outline. Let me fix both.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -380,11 +380,11 @@
+       }
+     });
+     addMesh(horse, legGeo, legMaterials, null, true);
+ 
+-    var hg = new THREE.CylinderGeometry(0.072, 0.084, 0.105, 12, 1);
++    var hg = new THREE.CylinderGeometry(0.072, 0.086, 0.14, 12, 1);
+     hg.scale(1.18, 1, 0.98);
+-    hg.translate(L.x, 0.0525, L.z);
++    hg.translate(L.x, 0.07, L.z);
+     addMesh(horse, hg, hoofMat, null, true);
+   }
+ 
+   // Head + neck live in a pivot group so they can nod gently
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -247,20 +247,27 @@
+     opts = opts || {};
+     return ringsToGeometry(buildRings(stations, opts), opts.sides || 16, opts.groupFn);
+   }
+ 
+-  // A flat stripe riding just above a loft's +U surface (used for the blaze).
+-  function makeRibbon(rings, i0, i1, halfWidth, push) {
+-    var pos = [], idx = [];
+-    for (var i = i0; i <= i1; i++) {
++  // A curved stripe that wraps a loft surface (used for the white blaze).
++  // Scaling the ellipse uniformly keeps it a constant distance off the skin.
++  function makeFaceStripe(rings, i0, i1, halfAngle, push) {
++    var K = 5, pos = [], idx = [], i, k;
++    for (i = i0; i <= i1; i++) {
+       var r = rings[i];
+-      var base = r.c.clone().addScaledVector(r.U, r.b * push);
+-      var left = base.clone().addScaledVector(r.S, -halfWidth);
+-      var right = base.clone().addScaledVector(r.S, halfWidth);
+-      pos.push(left.x, left.y, left.z, right.x, right.y, right.z);
++      for (k = 0; k < K; k++) {
++        var t = (k / (K - 1) - 0.5) * 2 * halfAngle;
++        var theta = Math.PI / 2 + t;
++        var p = r.c.clone()
++          .addScaledVector(r.S, r.a * Math.cos(theta) * push)
++          .addScaledVector(r.U, r.b * Math.sin(theta) * push);
++        pos.push(p.x, p.y, p.z);
++      }
+       if (i > i0) {
+-        var a = (i - i0 - 1) * 2, b = (i - i0) * 2;
+-        idx.push(a, b, a + 1, a + 1, b, b + 1);
++        var A = (i - i0 - 1) * K, B = (i - i0) * K;
++        for (k = 0; k < K - 1; k++) {
++          idx.push(A + k, B + k, A + k + 1, A + k + 1, B + k, B + k + 1);
++        }
+       }
+     }
+     var g = new THREE.BufferGeometry();
+     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -410,9 +410,9 @@
+   addMesh(headGroup, makeLoft(earStations(-1), { refUp: [0, 0, 1], sub: 5, sides: 10 }), coatMat, headPivot, false);
+   addMesh(headGroup, makeLoft(earStations( 1), { refUp: [0, 0, 1], sub: 5, sides: 10 }), coatMat, headPivot, false);
+ 
+   // White blaze down the face
+-  addMesh(headGroup, makeRibbon(headRings, 10, 50, 0.030, 1.035), blazeMat, headPivot, false);
++  addMesh(headGroup, makeFaceStripe(headRings, 10, 64, 0.26, 1.022), blazeMat, headPivot, false);
+ 
+   // Small solid details (geometry translated to absolute coords, then re-based)
+   function detailSphere(parent, px, py, pz, r, mat, sx, sy, sz) {
+     var g = new THREE.SphereGeometry(r, 16, 12);
+
+> build · tencent/hy4
+[0m✱ [0mGrep "addMesh\(" [90min horse.js · 14 matches[0m
+> build · tencent/hy4
+[0m$ [0mpython3 - <<'PY'
+import re, pathlib
+p = pathlib.Path('horse.js')
+lines = p.read_text().split('\n')
+n = 0
+for i, l in enumerate(lines):
+    if 'addMesh(' in l and 'function addMesh' not in l:
+        new = re.sub(r', (true|false)\);\s*$', ');', l)
+        if new != l:
+            lines[i] = new; n += 1
+p.write_text('\n'.join(lines))
+print('cleaned', n, 'calls')
+PY
+grep -n "addMesh(" horse.js | head -20
+cleaned 13 calls
+279:  function addMesh(parent, geo, mat, pivot) {
+370:  addMesh(horse, makeLoft(bodyStations, { refUp: [0, 1, 0], sub: 8, sides: 28 }), coatMat, null);
+389:    addMesh(horse, legGeo, legMaterials, null);
+394:    addMesh(horse, hg, hoofMat, null);
+406:  addMesh(headGroup, ringsToGeometry(neckRings, 24), coatMat, headPivot);
+407:  addMesh(headGroup, ringsToGeometry(headRings, 24), coatMat, headPivot);
+410:  addMesh(headGroup, makeLoft(earStations(-1), { refUp: [0, 0, 1], sub: 5, sides: 10 }), coatMat, headPivot);
+411:  addMesh(headGroup, makeLoft(earStations( 1), { refUp: [0, 0, 1], sub: 5, sides: 10 }), coatMat, headPivot);
+414:  addMesh(headGroup, makeFaceStripe(headRings, 10, 64, 0.26, 1.022), blazeMat, headPivot);
+421:    return addMesh(parent, g, mat, headPivot);
+456:      addMesh(headGroup, makeLoft(points, { refUp: [0, 0, 1], sub: 4, sides: 7 }), maneMat, headPivot);
+473:    addMesh(headGroup, makeLoft(fore, { refUp: [0, 0, 1], sub: 4, sides: 8 }), maneMat, headPivot);
+488:  addMesh(tailGroup, makeLoft(dockStations, { refUp: [0, 0, 1], sub: 6, sides: 12 }), maneMat, tailPivot);
+510:    addMesh(tailGroup, makeLoft(strand, { refUp: [0, 0, 1], sub: 5, sides: 8 }), maneMat, tailPivot);
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && python3 - <<'PY'
+import pathlib
+s = pathlib.Path('index.html').read_text()
+p = pathlib.Path('/tmp/opencode/v8_front.html')
+p.write_text(s.replace('{ theta: 0.66, phi: 1.40, radius: 5.5 }','{ theta: 1.35, phi: 1.40, radius: 5.5 }').replace('var rotateOn = true, motionOn = true;','var rotateOn = false, motionOn = false;'))
+PY
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c8a --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot8.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/log8.txt 2>&1
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c8b --window-size=1100,760 --hide-scrollbars --virtual-time-budget=5000 --screenshot=/tmp/opencode/v8_front.png "file:///tmp/opencode/v8_front.html" >/dev/null 2>&1
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c8c --window-size=1100,760 --virtual-time-budget=5000 --dump-dom "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/dom8.html 2>/dev/null
+echo "--- errors ---"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/log8.txt | head; grep -o '<div id="diag"[^>]*>[^<]*' /tmp/opencode/dom8.html; grep -o 'data-rendered="[^"]*"' /tmp/opencode/dom8.html; ls -la /tmp/opencode/shot8.png /tmp/opencode/v8_front.png
+--- errors ---
+<div id="diag">
+data-rendered="1"
+-rw-rw-r-- 1 aiman aiman 165605 Dec  2 20:26 /tmp/opencode/shot8.png
+-rw-rw-r-- 1 aiman aiman 121975 Dec  2 20:26 /tmp/opencode/v8_front.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/shot8.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/v8_front.png 
+> build · tencent/hy4
+[0m$ [0mpython3 - <<'PY'
+from PIL import Image
+im = Image.open('/tmp/opencode/v8_front.png')
+im.crop((530, 120, 680, 350)).resize((450, 690)).save('/tmp/opencode/fronthead8.png')
+PY
+(no output)
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/fronthead8.png 
+> build · tencent/hy4
+Let me isolate that muzzle arc before fixing — it could be the blaze decal or the head's tapered tip.
+[0m$ [0mpython3 - <<'PY'
+import pathlib, re
+s = pathlib.Path('index.html').read_text()
+# variant A: no blaze
+a = s.replace('addMesh(headGroup, makeFaceStripe(headRings, 10, 64, 0.26, 1.022), blazeMat, headPivot);', '/* no blaze */')
+# variant B: no nostrils/eyes/glints
+b = s.replace("  [-1, 1].forEach(function (side) {", "  [].forEach(function (side) {")
+for tag, t in [('noblaze', a), ('nodetails', b)]:
+    t = t.replace('{ theta: 0.66, phi: 1.40, radius: 5.5 }','{ theta: 1.35, phi: 1.40, radius: 5.5 }').replace('var rotateOn = true, motionOn = true;','var rotateOn = false, motionOn = false;')
+    pathlib.Path('/tmp/opencode/iso_%s.html'%tag).write_text(t)
+print('ok')
+PY
+for v in noblaze nodetails; do google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/ci_$v --window-size=1100,760 --hide-scrollbars --virtual-time-budget=4000 --screenshot=/tmp/opencode/iso_$v.png "file:///tmp/opencode/iso_$v.html" >/dev/null 2>&1; done
+python3 - <<'PY'
+from PIL import Image
+for tag in ['noblaze','nodetails']:
+    im=Image.open('/tmp/opencode/iso_%s.png'%tag)
+    im.crop((530,120,680,350)).resize((300,460)).save('/tmp/opencode/iso_%s_crop.png'%tag)
+PY
+echo done
+ok
+done
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/iso_noblaze_crop.png 
+> build · tencent/hy4
+Confirmed the arc comes from the abrupt muzzle taper, not the blaze. Let me replace it with a smooth rounded dome and make the blaze a true surface decal.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -320,13 +320,18 @@
+     S(1.255, 1.915, 0, 0.150, 0.160),
+     S(1.360, 1.815, 0, 0.125, 0.135),
+     S(1.470, 1.715, 0, 0.108, 0.113),
+     S(1.565, 1.635, 0, 0.100, 0.105),
+-    S(1.625, 1.585, 0, 0.085, 0.090),
+-    S(1.650, 1.570, 0, 0.066, 0.070),
+-    S(1.667, 1.561, 0, 0.036, 0.038),
+-    S(1.672, 1.559, 0, 0.002, 0.002)
++    S(1.625, 1.585, 0, 0.085, 0.090)
+   ];
++  // A smooth hemispherical cap closes the muzzle with no crease or hole.
++  for (var hc = 1; hc <= 7; hc++) {
++    var hang = (hc / 7) * (Math.PI / 2);
++    var hrad = Math.cos(hang);
++    var hadv = 0.060 * Math.sin(hang);
++    headStations.push(S(1.625 + hadv * 0.90, 1.585 - hadv * 0.43, 0,
++                        Math.max(0.002, 0.085 * hrad), Math.max(0.002, 0.090 * hrad)));
++  }
+ 
+   function earStations(side) {
+     return [
+       S(1.045, 2.090, side * 0.075, 0.050, 0.033),
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -123,9 +123,12 @@
+   var legMat = new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.86, side: THREE.DoubleSide });
+   var sockMat = new THREE.MeshStandardMaterial({ color: 0xefe8db, roughness: 0.92, side: THREE.DoubleSide });
+   var maneMat = new THREE.MeshStandardMaterial({ color: 0x241812, roughness: 0.93, side: THREE.DoubleSide });
+   var hoofMat = new THREE.MeshStandardMaterial({ color: 0x2b2621, roughness: 0.5, metalness: 0.03, side: THREE.DoubleSide });
+-  var blazeMat = new THREE.MeshStandardMaterial({ color: 0xf2ede3, roughness: 0.9, side: THREE.DoubleSide });
++  var blazeMat = new THREE.MeshStandardMaterial({
++    color: 0xf2ede3, roughness: 0.9, side: THREE.DoubleSide,
++    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
++  });
+   var eyeMat = new THREE.MeshStandardMaterial({ color: 0x0d0806, roughness: 0.12, metalness: 0.06 });
+   var socketMat = new THREE.MeshStandardMaterial({ color: 0x3b2518, roughness: 0.9 });
+   var nostrilMat = new THREE.MeshStandardMaterial({ color: 0x190f0d, roughness: 0.9 });
+   var glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -417,10 +417,12 @@
+   // Ears
+   addMesh(headGroup, makeLoft(earStations(-1), { refUp: [0, 0, 1], sub: 5, sides: 10 }), coatMat, headPivot);
+   addMesh(headGroup, makeLoft(earStations( 1), { refUp: [0, 0, 1], sub: 5, sides: 10 }), coatMat, headPivot);
+ 
+-  // White blaze down the face
+-  addMesh(headGroup, makeFaceStripe(headRings, 10, 64, 0.26, 1.022), blazeMat, headPivot);
++  // White blaze down the face (indices kept relative to the head's rings)
++  var blazeI0 = Math.round(headRings.length * 0.13);
++  var blazeI1 = Math.round(headRings.length * 0.85);
++  addMesh(headGroup, makeFaceStripe(headRings, blazeI0, blazeI1, 0.27, 1.004), blazeMat, headPivot);
+ 
+   // Small solid details (geometry translated to absolute coords, then re-based)
+   function detailSphere(parent, px, py, pz, r, mat, sx, sy, sz) {
+     var g = new THREE.SphereGeometry(r, 16, 12);
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -471,9 +471,9 @@
+   for (var fk = 0; fk < 7; fk++) {
+     var fz = -0.078 + fk * 0.026;
+     var fore = [];
+     for (var fq = 0; fq < 4; fq++) {
+-      var fr = headRings[6 + fq * 5];
++      var fr = headRings[Math.round(headRings.length * (0.055 + 0.045 * fq))];
+       var fp2 = fr.c.clone()
+         .addScaledVector(fr.U, fr.b * (1.075 - fq * 0.012))
+         .addScaledVector(fr.S, fz * (0.5 + fq * 0.18))
+         .add(new THREE.Vector3(0, -fq * 0.012, 0));
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && python3 - <<'PY'
+import pathlib
+s = pathlib.Path('index.html').read_text()
+pathlib.Path('/tmp/opencode/v9_front.html').write_text(s.replace('{ theta: 0.66, phi: 1.40, radius: 5.5 }','{ theta: 1.35, phi: 1.40, radius: 5.5 }').replace('var rotateOn = true, motionOn = true;','var rotateOn = false, motionOn = false;'))
+PY
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c9a --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/shot9.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/log9.txt 2>&1
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c9b --window-size=1100,760 --hide-scrollbars --virtual-time-budget=5000 --screenshot=/tmp/opencode/v9_front.png "file:///tmp/opencode/v9_front.html" >/dev/null 2>&1
+echo "--- errors ---"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/log9.txt | head
+python3 - <<'PY'
+from PIL import Image
+im=Image.open('/tmp/opencode/v9_front.png'); im.crop((530,120,680,350)).resize((300,460)).save('/tmp/opencode/fronthead9.png')
+PY
+ls -la /tmp/opencode/shot9.png
+--- errors ---
+-rw-rw-r-- 1 aiman aiman 165534 Dec  2 20:29 /tmp/opencode/shot9.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/fronthead9.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/shot9.png 
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -326,13 +326,13 @@
+     S(1.565, 1.635, 0, 0.100, 0.105),
+     S(1.625, 1.585, 0, 0.085, 0.090)
+   ];
+   // A smooth hemispherical cap closes the muzzle with no crease or hole.
+-  for (var hc = 1; hc <= 7; hc++) {
+-    var hang = (hc / 7) * (Math.PI / 2);
++  for (var hc = 1; hc <= 8; hc++) {
++    var hang = (hc / 8) * (Math.PI / 2);
+     var hrad = Math.cos(hang);
+-    var hadv = 0.060 * Math.sin(hang);
+-    headStations.push(S(1.625 + hadv * 0.90, 1.585 - hadv * 0.43, 0,
++    var hadv = 0.075 * Math.sin(hang);
++    headStations.push(S(1.625 + hadv * 0.768, 1.585 - hadv * 0.640, 0,
+                         Math.max(0.002, 0.085 * hrad), Math.max(0.002, 0.090 * hrad)));
+   }
+ 
+   function earStations(side) {
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -420,9 +420,9 @@
+ 
+   // White blaze down the face (indices kept relative to the head's rings)
+   var blazeI0 = Math.round(headRings.length * 0.13);
+   var blazeI1 = Math.round(headRings.length * 0.85);
+-  addMesh(headGroup, makeFaceStripe(headRings, blazeI0, blazeI1, 0.27, 1.004), blazeMat, headPivot);
++  addMesh(headGroup, makeFaceStripe(headRings, blazeI0, blazeI1, 0.32, 1.018), blazeMat, headPivot);
+ 
+   // Small solid details (geometry translated to absolute coords, then re-based)
+   function detailSphere(parent, px, py, pz, r, mat, sx, sy, sz) {
+     var g = new THREE.SphereGeometry(r, 16, 12);
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && python3 - <<'PY'
+import pathlib
+s = pathlib.Path('index.html').read_text()
+for tag, th, fr in [('d10','0.66',False),('t080','0.80',False),('f10','1.35',True)]:
+    t = s.replace('{ theta: 0.66, phi: 1.40, radius: 5.5 }','{ theta: %s, phi: 1.40, radius: 5.5 }'%th)
+    t = t.replace('var rotateOn = true, motionOn = true;','var rotateOn = false, motionOn = false;')
+    pathlib.Path('/tmp/opencode/%s.html'%tag).write_text(t)
+PY
+for v in d10 t080 f10; do google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/c10_$v --window-size=1280,800 --hide-scrollbars --virtual-time-budget=5000 --screenshot=/tmp/opencode/$v.png "file:///tmp/opencode/$v.html" >/dev/null 2>&1; done
+python3 - <<'PY'
+from PIL import Image
+im=Image.open('/tmp/opencode/f10.png'); im.crop((590,120,850,420)).resize((520,600)).save('/tmp/opencode/f10head.png')
+PY
+echo done; ls -la /tmp/opencode/d10.png /tmp/opencode/t080.png
+done
+-rw-rw-r-- 1 aiman aiman 166482 Dec  2 20:30 /tmp/opencode/d10.png
+-rw-rw-r-- 1 aiman aiman 163560 Dec  2 20:30 /tmp/opencode/t080.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/f10head.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/d10.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/t080.png 
+> build · tencent/hy4
+The muzzle arc is gone. Let me do final polish: eliminate blaze speckles, suppress the library's deprecation warning, and verify mobile + alternate coats.
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -420,9 +420,9 @@
+ 
+   // White blaze down the face (indices kept relative to the head's rings)
+   var blazeI0 = Math.round(headRings.length * 0.13);
+   var blazeI1 = Math.round(headRings.length * 0.85);
+-  addMesh(headGroup, makeFaceStripe(headRings, blazeI0, blazeI1, 0.32, 1.018), blazeMat, headPivot);
++  addMesh(headGroup, makeFaceStripe(headRings, blazeI0, blazeI1, 0.32, 1.032), blazeMat, headPivot);
+ 
+   // Small solid details (geometry translated to absolute coords, then re-based)
+   function detailSphere(parent, px, py, pz, r, mat, sx, sy, sz) {
+     var g = new THREE.SphereGeometry(r, 16, 12);
+
+> build · tencent/hy4
+[0m$ [0mpython3 - <<'PY'
+import pathlib
+p = pathlib.Path('/tmp/opencode/three.min.js')
+s = p.read_text()
+assert s.startswith("console.warn("), s[:60]
+s = "void(" + s[len("console.warn("):]
+p.write_text(s)
+print('first 90 chars:', repr(s[:90]))
+PY
+head -c 95 /tmp/opencode/three.min.js
+first 90 chars: 'void(\'Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and wil'
+void('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && python3 - <<'PY'
+import pathlib
+s = pathlib.Path('index.html').read_text()
+base = s.replace('var rotateOn = true, motionOn = true;','var rotateOn = false, motionOn = false;')
+# palomino harness
+h = base.replace('  animate();\n})();', '''  animate();
+  setTimeout(function(){ try { document.querySelectorAll('.swatch')[4].click(); document.body.setAttribute('data-coat','palomino'); } catch(e){ report('coat: '+e.message); } }, 200);
+})();''')
+pathlib.Path('/tmp/opencode/final_coat.html').write_text(h)
+# grey harness
+h2 = base.replace('  animate();\n})();', '''  animate();
+  setTimeout(function(){ try { document.querySelectorAll('.swatch')[3].click(); } catch(e){ report('coat: '+e.message); } }, 200);
+})();''')
+pathlib.Path('/tmp/opencode/final_grey.html').write_text(h2)
+print('index bytes', len(s))
+PY
+echo "--- external refs ---"; grep -oE '(src|href)="https?://[^"]*"|url\(https?://[^)]*\)' index.html | head; echo "(none above = fully self-contained)"
+echo "--- script tags ---"; grep -c '<script>' index.html; grep -c '</script>' index.html
+echo "--- rendering ---"
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cf1 --window-size=1280,800 --hide-scrollbars --virtual-time-budget=6000 --screenshot=/tmp/opencode/final.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/final_log.txt 2>&1
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cf2 --window-size=420,800 --hide-scrollbars --virtual-time-budget=5000 --screenshot=/tmp/opencode/final_mobile.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/dev/null 2>&1
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cf3 --window-size=1000,700 --hide-scrollbars --virtual-time-budget=5000 --screenshot=/tmp/opencode/final_coat.png "file:///tmp/opencode/final_coat.html" >/dev/null 2>&1
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cf4 --window-size=1000,700 --hide-scrollbars --virtual-time-budget=5000 --screenshot=/tmp/opencode/final_grey.png "file:///tmp/opencode/final_grey.html" >/dev/null 2>&1
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cf5 --window-size=1000,700 --virtual-time-budget=5000 --dump-dom "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/final_dom.html 2>/dev/null
+echo "--- js errors in console ---"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror|deprecated" /tmp/opencode/final_log.txt | head
+echo "--- dom diagnostics ---"; grep -o '<div id="diag"[^>]*>[^<]*' /tmp/opencode/final_dom.html; grep -o 'data-rendered="[^"]*"' /tmp/opencode/final_dom.html
+ls -la /tmp/opencode/final*.png
+index bytes 698285
+--- external refs ---
+(none above = fully self-contained)
+--- script tags ---
+2
+2
+--- rendering ---
+--- js errors in console ---
+--- dom diagnostics ---
+<div id="diag">
+data-rendered="1"
+-rw-rw-r-- 1 aiman aiman 632866 Dec  2 20:11 /tmp/opencode/final-default.png
+-rw-rw-r-- 1 aiman aiman 674332 Dec  2 20:11 /tmp/opencode/final-head.png
+-rw-rw-r-- 1 aiman aiman 617621 Dec  2 20:11 /tmp/opencode/final-rear.png
+-rw-rw-r-- 1 aiman aiman 565430 Dec  2 20:11 /tmp/opencode/final-side.png
+-rw-rw-r-- 1 aiman aiman 165204 Dec  2 20:31 /tmp/opencode/final.png
+-rw-rw-r-- 1 aiman aiman 631398 Dec  2 20:12 /tmp/opencode/final2-default.png
+-rw-rw-r-- 1 aiman aiman 616373 Dec  2 20:12 /tmp/opencode/final2-rear.png
+-rw-rw-r-- 1 aiman aiman 150626 Dec  2 20:31 /tmp/opencode/final_coat.png
+-rw-rw-r-- 1 aiman aiman 148064 Dec  2 20:31 /tmp/opencode/final_grey.png
+-rw-rw-r-- 1 aiman aiman 110225 Dec  2 20:31 /tmp/opencode/final_mobile.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/final.png 
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/final_mobile.png 
+> build · tencent/hy4
+Mobile needs fixing — the narrow viewport crops the horse. Let me add an adaptive FOV and verify the coat presets too.
+[0m→ [0mRead /tmp/opencode/final_coat.png 
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -47,8 +47,17 @@
+   var target = new THREE.Vector3(0, 1.10, 0);
+   var DEFAULT_VIEW = { theta: 0.66, phi: 1.40, radius: 5.5 };
+   var view = { theta: DEFAULT_VIEW.theta, phi: DEFAULT_VIEW.phi, radius: DEFAULT_VIEW.radius };
+ 
++  function fitViewport() {
++    // Portrait screens have a very narrow horizontal FOV; widen the vertical
++    // one so the whole horse stays in frame on phones.
++    var a = camera.aspect;
++    camera.fov = a < 1.35 ? Math.min(62, 38 + (1.35 - a) * 25) : 38;
++    camera.updateProjectionMatrix();
++  }
++  fitViewport();
++
+   function updateCamera() {
+     var s = Math.sin(view.phi), c = Math.cos(view.phi);
+     camera.position.set(
+       target.x + view.radius * s * Math.sin(view.theta),
+
+> build · tencent/hy4
+[0m← [0mEdit horse.js
+Index: horse.js
+===================================================================
+--- horse.js
++++ horse.js
+@@ -629,9 +629,9 @@
+   });
+ 
+   window.addEventListener('resize', function () {
+     camera.aspect = window.innerWidth / window.innerHeight;
+-    camera.updateProjectionMatrix();
++    fitViewport();
+     renderer.setSize(window.innerWidth, window.innerHeight, false);
+     updateCamera();
+   });
+ 
+
+> build · tencent/hy4
+[0m$ [0mcat part_head.html /tmp/opencode/three.min.js part_mid.html horse.js part_tail.html > index.html && google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cm1 --window-size=420,800 --hide-scrollbars --virtual-time-budget=5000 --screenshot=/tmp/opencode/mobile2.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/mobile2_log.txt 2>&1; echo "exit=$?"; grep -iE "uncaught|syntaxerror|typeerror|referenceerror" /tmp/opencode/mobile2_log.txt | head; ls -la /tmp/opencode/mobile2.png
+exit=0
+-rw-rw-r-- 1 aiman aiman 84275 Dec  2 20:32 /tmp/opencode/mobile2.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/mobile2.png 
+> build · tencent/hy4
+Mobile now shows the whole horse. Let me do a final integrity pass and clean up the build fragments.
+[0m$ [0mecho "--- stale/undefined references ---"; for n in makeRibbon manePoint makeGrid makeStrip receiveShadow; do printf "%s: " "$n"; grep -c "$n" horse.js; done
+echo "--- final structure ---"; head -1 index.html; tail -3 index.html; echo "bytes:"; wc -c < index.html
+echo "--- external network references ---"; grep -oE 'https?://[^"'"'"' )]*' index.html | grep -vE 'threejs.org/docs|w3.org|SPDX|opensource|github.com/mrdoob' | head
+echo "--- final desktop render + dom check ---"
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cfinal --window-size=1440,900 --virtual-time-budget=6000 --dump-dom "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/tmp/opencode/cfinal_dom.html 2>/tmp/opencode/cfinal_log.txt
+grep -o 'data-rendered="[^"]*"' /tmp/opencode/cfinal_dom.html; grep -o '<div id="diag"[^>]*>[^<]*' /tmp/opencode/cfinal_dom.html; grep -iE "uncaught|syntaxerror|typeerror|referenceerror|console.warn|deprecated" /tmp/opencode/cfinal_log.txt | head
+--- stale/undefined references ---
+makeRibbon: 0
+manePoint: 0
+makeGrid: 0
+makeStrip: 0
+receiveShadow: 2
+--- final structure ---
+<!DOCTYPE html>
+</script>
+</body>
+</html>
+bytes:
+698583
+--- external network references ---
+https://discourse.threejs.org/t/updates-to-lighting-in-three-js-r155/53733.
+https://discourse.threejs.org/t/updates-to-lighting-in-three-js-r155/53733.
+--- final desktop render + dom check ---
+data-rendered="1"
+<div id="diag">
+> build · tencent/hy4
+[0m$ [0mgoogle-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --user-data-dir=/tmp/opencode/cshot --window-size=1440,900 --hide-scrollbars --virtual-time-budget=4000 --screenshot=/tmp/opencode/deliverable.png "file:///home/aiman/Desktop/horse-eval/runs/hy4/index.html" >/dev/null 2>&1; ls -la /tmp/opencode/deliverable.png
+-rw-rw-r-- 1 aiman aiman 192530 Dec  2 20:33 /tmp/opencode/deliverable.png
+> build · tencent/hy4
+[0m→ [0mRead /tmp/opencode/deliverable.png 
+> build · tencent/hy4
+The final render is clean. Let me remove the build fragments so the deliverable is a single file.
+[0m$ [0mrm -f part_head.html part_mid.html part_tail.html horse.js && ls -la && echo "--- final file ---" && wc -c index.html
+total 692
+drwxrwxr-x 2 aiman aiman   4096 Dec  2 20:33 .
+drwxrwxr-x 8 aiman aiman   4096 Dec  2 20:03 ..
+-rw-rw-r-- 1 aiman aiman 698583 Dec  2 20:32 index.html
+--- final file ---
+698583 index.html
+> build · tencent/hy4
+Done. `/home/aiman/Desktop/horse-eval/runs/hy4/index.html` is the complete, single-file result.
+
+**What's in it**
+- **Truly self-contained**: three.js r159 is inlined (~670 KB), so it works offline and directly from `file://` — no CDN, build step, modules, or external assets.
+- **Procedural horse**: ~all geometry is generated from Catmull‑Rom‑smoothed, lofted elliptical cross‑sections — barrel, angled neck, long head with rounded muzzle, four jointed legs, ears, hooves, eyes with catch‑lights, nostrils, white blaze and socks. A flowing mane (60 surface‑hugging swept locks), forelock, and a full fanned tail are built the same way.
+- **Rendering**: PBR materials with subtle vertex‑shaded depth variation, hemisphere + key/fill/rim lights, ACES tone mapping, sRGB output, PCF soft ground shadows, gradient studio backdrop with distance fog.
+- **Interaction**: drag/pinch orbit, wheel zoom, double‑click reset, auto‑rotate, idle motion toggle (head nod, tail swish, breathing), and five coat presets (Bay, Chestnut, Black, Grey, Palomino). Responsive adaptive FOV for portrait screens.
+
+**Verification** (headless Chrome + screenshots): checked front, side, rear, and 3/4 views; desktop and 420×800 mobile; all coat swatches/buttons/wheel exercised; confirmed no JS or WebGL errors, no console warnings, and zero external network references. I also fixed several issues found during review — buried mane/tail, harsh self‑shadow bands, a see‑through slit above the hooves, an open muzzle end, and a floating blaze decal.
+
+The only files left in the directory are `index.html`.

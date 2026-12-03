@@ -1,0 +1,1158 @@
+[0m
+> build · moonshotai/kimi-k3.1-pro
+I’ll build a single-file Three.js scene with a carefully modeled horse, natural proportions, realistic materials and lighting, and interactive camera controls.
+[0m→ [0mRead . 
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mnode --version && npm --version && which chromium-browser || which chromium || which google-chrome || true
+zsh:1: command not found: node
+chromium not found
+/usr/bin/google-chrome
+[0m$ [0mcurl -I -L --max-time 20 https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js
+% Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0 589.3k   0      0   0      0      0      0                              0  0 589.3k   0      0   0      0      0      0                              0  0 589.3k   0      0   0      0      0      0                              0
+HTTP/2 200 
+access-control-allow-origin: *
+access-control-expose-headers: *
+timing-allow-origin: *
+cache-control: public, max-age=31536000, s-maxage=31536000, immutable
+cross-origin-resource-policy: cross-origin
+x-content-type-options: nosniff
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+content-type: application/javascript; charset=utf-8
+x-jsd-version: 0.128.0
+x-jsd-version-type: version
+etag: W/"93535-f7b00e49bcdd0a39"
+accept-ranges: bytes
+age: 615704
+date: Thu, 03 Dec 2026 01:03:18 GMT
+x-served-by: cache-fra-eddf8230050-FRA, cache-nyc-kteb1890061-NYC
+x-cache: HIT, HIT
+vary: Accept-Encoding
+alt-svc: h3=":443";ma=86400,h3-29=":443";ma=86400,h3-27=":443";ma=86400
+content-length: 603445
+> build · moonshotai/kimi-k3.1-pro
+The scene will use a richly shaded bay horse with anatomically shaped musculature, a long equine head and neck, individual mane and tail strands, soft ground shadows, and subtle idle motion. I’m also embedding Three.js directly so the finished HTML works offline.
+[0m$ [0mcurl -L --fail --silent --show-error https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js -o /tmp/opencode/three.min.js
+(no output)
+> build · moonshotai/kimi-k3.1-pro
+[0m← [0mWrite index.html
+Created file successfully: index.html
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mpython3 - <<'PY'
+from pathlib import Path
+page = Path('index.html')
+three = Path('/tmp/opencode/three.min.js').read_text()
+text = page.read_text().replace('/*__THREE_JS__*/', three)
+page.write_text(text)
+print(f'Created index.html ({page.stat().st_size:,} bytes), with Three.js embedded.')
+PY
+Created index.html (644,128 bytes), with Three.js embedded.
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mpython3 -m http.server 8765
+Command moved to the background (shell ID: sh_23970783c001N6D26AgDL75LQw).
+PID: 37530
+Output is streaming to: /home/aiman/.local/share/opencode/shell/4fc480b976a0e1cd20fb630d539f682f20f47285/sh_23970783c001N6D26AgDL75LQw.out
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,1000 --virtual-time-budget=5000 --screenshot=/tmp/opencode/horse-desktop.png http://127.0.0.1:8765/index.html 2>&1 | tail -20
+1281996 bytes written to file /tmp/opencode/horse-desktop.png
+> build · moonshotai/kimi-k3.1-pro
+[0m→ [0mRead /tmp/opencode/horse-desktop.png 
+> build · moonshotai/kimi-k3.1-pro
+The first browser render is working. I’m refining the lighting and surface shading now—the initial exposure was too bright, and I’m removing harsh self-shadow seams where muscle forms overlap.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -226,9 +226,9 @@
+     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+     renderer.setSize(window.innerWidth, window.innerHeight);
+     renderer.outputEncoding = THREE.sRGBEncoding;
+     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+-    renderer.toneMappingExposure = 1.08;
++    renderer.toneMappingExposure = 0.94;
+     renderer.shadowMap.enabled = true;
+     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+     host.appendChild(renderer.domElement);
+     renderer.domElement.setAttribute('aria-label', 'Drag to rotate the horse; scroll to zoom');
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -250,11 +250,11 @@
+       panel.position.copy(position);
+       panel.lookAt(0, 1.5, 0);
+       envScene.add(panel);
+     }
+-    envPanel(8, 7, new THREE.Vector3(-5, 8, 6), 0xfff1d9, 2.8);
+-    envPanel(6, 8, new THREE.Vector3(6, 4, -4), 0xcddbe0, 1.4);
+-    envPanel(4, 5, new THREE.Vector3(2, 7, 5), 0xffffff, 1.2);
++    envPanel(8, 7, new THREE.Vector3(-5, 8, 6), 0xfff1d9, 1.5);
++    envPanel(6, 8, new THREE.Vector3(6, 4, -4), 0xcddbe0, 0.75);
++    envPanel(4, 5, new THREE.Vector3(2, 7, 5), 0xffffff, 0.65);
+     var environment = pmrem.fromScene(envScene, 0.06);
+     scene.environment = environment.texture;
+     pmrem.dispose();
+     envScene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -258,9 +258,9 @@
+     scene.environment = environment.texture;
+     pmrem.dispose();
+     envScene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+ 
+-    var hemi = new THREE.HemisphereLight(0xe7edf0, 0x6c624a, 1.15);
++    var hemi = new THREE.HemisphereLight(0xe7edf0, 0x6c624a, 0.58);
+     scene.add(hemi);
+     var sun = new THREE.DirectionalLight(0xffe8c9, 3.0);
+     sun.position.set(-4.5, 8, 5.5);
+     sun.castShadow = true;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -260,9 +260,9 @@
+     envScene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+ 
+     var hemi = new THREE.HemisphereLight(0xe7edf0, 0x6c624a, 0.58);
+     scene.add(hemi);
+-    var sun = new THREE.DirectionalLight(0xffe8c9, 3.0);
++    var sun = new THREE.DirectionalLight(0xffe8c9, 1.35);
+     sun.position.set(-4.5, 8, 5.5);
+     sun.castShadow = true;
+     sun.shadow.mapSize.set(2048, 2048);
+     sun.shadow.camera.left = -5;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -275,9 +275,9 @@
+     sun.shadow.normalBias = 0.025;
+     sun.shadow.radius = 4;
+     sun.target.position.set(0, 1.3, 0);
+     scene.add(sun, sun.target);
+-    var fill = new THREE.DirectionalLight(0xc8d8df, 0.72);
++    var fill = new THREE.DirectionalLight(0xc8d8df, 0.34);
+     fill.position.set(5, 4, 2);
+     scene.add(fill);
+     var rim = new THREE.DirectionalLight(0xffe0b2, 1.25);
+     rim.position.set(2, 5, -5);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -278,9 +278,9 @@
+     scene.add(sun, sun.target);
+     var fill = new THREE.DirectionalLight(0xc8d8df, 0.34);
+     fill.position.set(5, 4, 2);
+     scene.add(fill);
+-    var rim = new THREE.DirectionalLight(0xffe0b2, 1.25);
++    var rim = new THREE.DirectionalLight(0xffe0b2, 0.68);
+     rim.position.set(2, 5, -5);
+     scene.add(rim);
+ 
+     function mulberry32(seed) {
+
+> build · moonshotai/kimi-k3.1-pro
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -647,8 +647,11 @@
+     // Re-pivot the neck assembly without moving any of its world-space geometry.
+     var neckPivot = new THREE.Vector3(-.82,2.19,0);
+     neckGroup.children.forEach(function (child) { child.position.sub(neckPivot); });
+     neckGroup.position.copy(neckPivot);
++    // Anatomical forms overlap by design; disabling self-shadow reception avoids
++    // hard intersection lines while retaining all cast shadows on the ground.
++    horse.traverse(function (part) { if (part.isMesh) part.receiveShadow = false; });
+ 
+     // Ground: a quiet, finely textured sand-and-grass arena.
+     function makeGroundTexture() {
+       var canvas = document.createElement('canvas');
+
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,1000 --virtual-time-budget=4000 --screenshot=/tmp/opencode/horse-desktop-v2.png http://127.0.0.1:8765/index.html 2>&1 | tail -8
+821751 bytes written to file /tmp/opencode/horse-desktop-v2.png
+> build · moonshotai/kimi-k3.1-pro
+[0m→ [0mRead /tmp/opencode/horse-desktop-v2.png 
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,1000 --virtual-time-budget=12000 --screenshot=/tmp/opencode/horse-desktop-v3.png http://127.0.0.1:8765/index.html 2>&1 | tail -8
+1350375 bytes written to file /tmp/opencode/horse-desktop-v3.png
+> build · moonshotai/kimi-k3.1-pro
+[0m→ [0mRead /tmp/opencode/horse-desktop-v3.png 
+> build · moonshotai/kimi-k3.1-pro
+I found the color issue: this Three.js version expects material colors in linear space when using sRGB output. I’m correcting that rather than simply darkening the scene, which will preserve the intended bay coat and black mane/tail under the daylight lighting.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -445,10 +445,10 @@
+       ellipsoid(breathingGroup, [.79,2.03,side*.22], [.48,.57,.27], coat, .12);
+     });
+     ellipsoid(breathingGroup, [-1.05,1.94,0], [.29,.48,.32], coat, -.15);
+ 
+-    var bay = new THREE.Color(0x7d3b23);
+-    var blackPoint = new THREE.Color(0x292521);
++    var bay = new THREE.Color(0x7d3b23).convertSRGBToLinear();
++    var blackPoint = new THREE.Color(0x292521).convertSRGBToLinear();
+     function legColor(p, t, kind) {
+       var high = kind === 'hind' ? 1.18 : 1.12;
+       var low = kind === 'hind' ? .72 : .68;
+       var blend = 1 - THREE.MathUtils.smoothstep(p.y, low, high);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -532,9 +532,9 @@
+       map: coatTexture, bumpMap: coatTexture, bumpScale: .009, envMapIntensity: .54
+     });
+     function headColor(p) {
+       var muzzle = THREE.MathUtils.smoothstep(-p.x, 1.96, 2.13) * (1 - THREE.MathUtils.smoothstep(p.y, 2.64, 2.82));
+-      return bay.clone().lerp(new THREE.Color(0x352a24), muzzle * .94);
++      return bay.clone().lerp(new THREE.Color(0x352a24).convertSRGBToLinear(), muzzle * .94);
+     }
+     planarLoft(neckGroup,
+       [[-1.45,3.22,0],[-1.59,3.13,0],[-1.77,2.96,0],[-1.94,2.77,0],[-2.09,2.61,0],[-2.17,2.55,0]],
+       [[.15,.145],[.235,.205],[.17,.148],[.125,.116],[.168,.151],[.035,.065]],
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -709,8 +709,22 @@
+     sctx.fillStyle=grad;sctx.fillRect(0,0,256,256);
+     var contact=mesh(new THREE.PlaneGeometry(4.4,2.25),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,opacity:.7}),scene,false);
+     contact.rotation.x=-Math.PI/2;contact.position.set(0,.002,0);
+ 
++    // In r128 hexadecimal colors are linear by default. Convert each shared
++    // material once so the sRGB renderer displays the actual chosen palette.
++    var convertedMaterials = [];
++    scene.traverse(function (object) {
++      if (!object.material) return;
++      var list = Array.isArray(object.material) ? object.material : [object.material];
++      list.forEach(function (material) {
++        if (convertedMaterials.indexOf(material) === -1) {
++          convertedMaterials.push(material);
++          if (material.color) material.color.convertSRGBToLinear();
++        }
++      });
++    });
++
+     // Custom damped orbit controls keep the single file dependency-free.
+     var target = new THREE.Vector3(-.03,1.82,0);
+     var radius=9.15, theta=-.48, phi=1.39;
+     var targetRadius=radius,targetTheta=theta,targetPhi=phi;
+
+> build · moonshotai/kimi-k3.1-pro
+I’m also refining the anatomy itself: blending the shoulder and haunch masses into the barrel, reducing the separated cheek form, and tapering the mane and tail locks so they read as hair rather than uniform tubes.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -438,14 +438,10 @@
+           p.z *= 1 + .025 * Math.cos(t * Math.PI * 4);
+         }
+       });
+ 
+-    // Shoulder and haunch masses flow into the barrel and upper limbs.
+-    [-1, 1].forEach(function (side) {
+-      ellipsoid(breathingGroup, [-.82,2.06,side*.265], [.43,.59,.245], coat, -.17);
+-      ellipsoid(breathingGroup, [.79,2.03,side*.22], [.48,.57,.27], coat, .12);
+-    });
+-    ellipsoid(breathingGroup, [-1.05,1.94,0], [.29,.48,.32], coat, -.15);
++    // The upper limbs rise well inside the ribcage, allowing the shoulder and
++    // haunch to emerge continuously without separate spherical muscle caps.
+ 
+     var bay = new THREE.Color(0x7d3b23).convertSRGBToLinear();
+     var blackPoint = new THREE.Color(0x292521).convertSRGBToLinear();
+     function legColor(p, t, kind) {
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -480,9 +480,9 @@
+ 
+     function frontLeg(z, offset, far) {
+       var x = -.84 + offset;
+       var pts = [
+-        [x,2.25,z],[x+.015,1.91,z],[x+.09,1.58,z],[x+.015,1.25,z],
++        [x,2.48,z],[x+.015,1.91,z],[x+.09,1.58,z],[x+.015,1.25,z],
+         [x-.035,.96,z],[x-.045,.69,z],[x-.07,.38,z],[x-.13,.19,z]
+       ];
+       var rs = [[.31,.245],[.255,.205],[.175,.145],[.11,.098],[.123,.103],[.074,.072],[.103,.091],[.086,.083]];
+       var leg = planarLoft(horse, pts, rs, legMat, { segments: 76, radial: 24, color: function (p,t) { return legColor(p,t,'front'); } });
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -483,9 +483,9 @@
+       var pts = [
+         [x,2.48,z],[x+.015,1.91,z],[x+.09,1.58,z],[x+.015,1.25,z],
+         [x-.035,.96,z],[x-.045,.69,z],[x-.07,.38,z],[x-.13,.19,z]
+       ];
+-      var rs = [[.31,.245],[.255,.205],[.175,.145],[.11,.098],[.123,.103],[.074,.072],[.103,.091],[.086,.083]];
++      var rs = [[.15,.12],[.255,.19],[.175,.145],[.11,.098],[.123,.103],[.074,.072],[.103,.091],[.086,.083]];
+       var leg = planarLoft(horse, pts, rs, legMat, { segments: 76, radial: 24, color: function (p,t) { return legColor(p,t,'front'); } });
+       leg.castShadow = true;
+       addHoof(horse, x-.13, z, .025);
+       // Chestnut: the small callosity on the inner foreleg.
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -493,9 +493,9 @@
+     }
+     function hindLeg(z, offset, far) {
+       var x = .82 + offset;
+       var pts = [
+-        [x,2.23,z],[x-.10,1.91,z],[x-.23,1.60,z],[x-.09,1.30,z],
++        [x,2.50,z],[x-.10,1.91,z],[x-.23,1.60,z],[x-.09,1.30,z],
+         [x+.17,.96,z],[x+.16,.68,z],[x+.10,.39,z],[x+.015,.19,z]
+       ];
+       var rs = [[.37,.275],[.32,.24],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
+       planarLoft(horse, pts, rs, legMat, { segments: 84, radial: 24, color: function (p,t) { return legColor(p,t,'hind'); } });
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -496,9 +496,9 @@
+       var pts = [
+         [x,2.50,z],[x-.10,1.91,z],[x-.23,1.60,z],[x-.09,1.30,z],
+         [x+.17,.96,z],[x+.16,.68,z],[x+.10,.39,z],[x+.015,.19,z]
+       ];
+-      var rs = [[.37,.275],[.32,.24],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
++      var rs = [[.17,.13],[.32,.225],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
+       planarLoft(horse, pts, rs, legMat, { segments: 84, radial: 24, color: function (p,t) { return legColor(p,t,'hind'); } });
+       addHoof(horse, x+.015, z, -.025);
+       if (!far) ellipsoid(horse, [x+.15,.99,z-Math.sign(z)*.09], [.043,.061,.016], darkCoat, 0);
+     }
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -520,9 +520,9 @@
+           var front = Math.max(0, -Math.sin(a));
+           p.x -= front * .025 * Math.sin(t * Math.PI);
+         }
+       });
+-    ellipsoid(neckGroup, [-1.46,3.06,0], [.25,.285,.19], coat, -.43);
++    ellipsoid(neckGroup, [-1.51,3.065,0], [.19,.20,.155], coat, -.43);
+ 
+     var headMat = new THREE.MeshPhysicalMaterial({
+       vertexColors: true, roughness: .49, clearcoat: .1, clearcoatRoughness: .58,
+       map: coatTexture, bumpMap: coatTexture, bumpScale: .009, envMapIntensity: .54
+
+> build · moonshotai/kimi-k3.1-pro
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -357,8 +357,17 @@
+     function curveTube(parent, points, radius, material, segments) {
+       var curve = new THREE.CatmullRomCurve3(points.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }), false, 'centripetal');
+       return mesh(new THREE.TubeGeometry(curve, segments || 32, radius, 7, false), material, parent);
+     }
++    function hairLock(parent, points, radius, material, segments, flatten) {
++      var last = points.length - 1;
++      var radii = points.map(function (_, i) {
++        var t = i / last;
++        var taper = i === last ? .018 : (i === 0 ? .62 : 1 - t * .48);
++        return [Math.max(.001, radius * taper), Math.max(.001, radius * taper * (flatten || .65))];
++      });
++      return planarLoft(parent, points, radii, material, { segments: segments || 28, radial: 7 });
++    }
+ 
+     // Smooth, elliptical rings along a curve. This gives the neck, face and legs
+     // continuous anatomical surfaces instead of visible stacked primitives.
+     function planarLoft(parent, points, radii, material, options) {
+
+> build · moonshotai/kimi-k3.1-pro
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -596,11 +596,11 @@
+     // Fine forelock between the ears.
+     for (var f = 0; f < 15; f++) {
+       var fz = (random() - .5) * .18;
+       var fx = -1.45 + (random() - .5) * .09;
+-      curveTube(neckGroup, [
++      hairLock(neckGroup, [
+         [fx,3.38,fz],[-1.53-random()*.05,3.29,fz+.025],[-1.62-random()*.06,3.16,fz+.05],[-1.68-random()*.09,3.04+random()*.06,fz+.07]
+-      ], .008+random()*.009, hairMats[f%3], 24);
++      ], .010+random()*.010, hairMats[f%3], 24, .55);
+     }
+ 
+     // Mane follows the crest and falls naturally onto the near side of the neck.
+     var crest = new THREE.CatmullRomCurve3([
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -612,14 +612,14 @@
+       var mt = m / 51;
+       var root = crest.getPoint(mt);
+       var length = .18 + (1-mt) * .27 + random()*.08;
+       var drift = (random()-.5)*.06;
+-      curveTube(neckGroup, [
++      hairLock(neckGroup, [
+         [root.x,root.y,root.z],
+         [root.x-.035,root.y-.025,.13+random()*.035],
+         [root.x+.015+drift,root.y-length*.55,.265+random()*.045],
+         [root.x+.055+drift,root.y-length,.28+random()*.055]
+-      ], .009+random()*.010, hairMats[m%3], 26);
++      ], .014+random()*.014, hairMats[m%3], 26, .48);
+       if (m % 4 === 0) {
+         curveTube(neckGroup, [
+           [root.x+.006,root.y-.01,.025],[root.x-.005,root.y-.08,.16],
+           [root.x+.035,root.y-length*.6,.245],[root.x+.08,root.y-length*.88,.28]
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -619,12 +619,12 @@
+         [root.x+.015+drift,root.y-length*.55,.265+random()*.045],
+         [root.x+.055+drift,root.y-length,.28+random()*.055]
+       ], .014+random()*.014, hairMats[m%3], 26, .48);
+       if (m % 4 === 0) {
+-        curveTube(neckGroup, [
++        hairLock(neckGroup, [
+           [root.x+.006,root.y-.01,.025],[root.x-.005,root.y-.08,.16],
+           [root.x+.035,root.y-length*.6,.245],[root.x+.08,root.y-length*.88,.28]
+-        ], .025, hairMats[(m+1)%3], 24);
++        ], .036, hairMats[(m+1)%3], 24, .5);
+       }
+     }
+ 
+     // Tail dock and dozens of individually curved hairs create a soft silhouette.
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -636,15 +636,15 @@
+       var spread = (random()-.5);
+       var endY = -1.67-random()*.27;
+       var endX = .38+random()*.24;
+       var zSpread = spread * (.14+random()*.15);
+-      curveTube(tailGroup, [
++      hairLock(tailGroup, [
+         [.02+random()*.05,-.02,spread*.075],
+         [.22+random()*.08,-.28,zSpread*.5],
+         [.29+random()*.10,-.75,zSpread],
+         [.24+random()*.16,-1.22,zSpread*1.15],
+         [endX,endY,zSpread*1.25]
+-      ], .009+random()*.012, hairMats[h%3], 38);
++      ], .014+random()*.014, hairMats[h%3], 38, .82);
+     }
+     for (var core = 0; core < 5; core++) {
+       curveTube(tailGroup, [[.06,-.05,(core-2)*.025],[.25,-.4,(core-2)*.04],[.30,-1.0,(core-2)*.055],[.43,-1.65,(core-2)*.07]], .035, hairMats[core%3], 36);
+     }
+
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,1000 --virtual-time-budget=10000 --screenshot=/tmp/opencode/horse-desktop-v4.png http://127.0.0.1:8765/index.html 2>&1 | tail -8
+[45077:45105:1202/200906.216982:ERROR:components/viz/service/display/display.cc:271] Frame latency is negative: -0.122 ms
+1369100 bytes written to file /tmp/opencode/horse-desktop-v4.png
+> build · moonshotai/kimi-k3.1-pro
+[0m→ [0mRead /tmp/opencode/horse-desktop-v4.png 
+> build · moonshotai/kimi-k3.1-pro
+The coat and hair now render in the correct palette. I caught and am fixing a far-ear orientation artifact, plus the visible upper-leg caps; those need to originate inside the torso so no flat cut edges appear.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -586,9 +586,8 @@
+       shape.bezierCurveTo(-1.40,3.61,-1.385,3.48,-1.41,3.40);
+       shape.closePath();
+       var inner = mesh(new THREE.ShapeGeometry(shape, 20), innerEarMat, group, false);
+       inner.position.z = side > 0 ? .183 : -.183;
+-      if (side < 0) inner.rotation.y = Math.PI;
+       return group;
+     }
+     var farEar = makeEar(-1);
+     var nearEar = makeEar(1);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -489,9 +489,9 @@
+ 
+     function frontLeg(z, offset, far) {
+       var x = -.84 + offset;
+       var pts = [
+-        [x,2.48,z],[x+.015,1.91,z],[x+.09,1.58,z],[x+.015,1.25,z],
++        [x,2.34,z*.35],[x+.015,1.91,z*.86],[x+.09,1.58,z],[x+.015,1.25,z],
+         [x-.035,.96,z],[x-.045,.69,z],[x-.07,.38,z],[x-.13,.19,z]
+       ];
+       var rs = [[.15,.12],[.255,.19],[.175,.145],[.11,.098],[.123,.103],[.074,.072],[.103,.091],[.086,.083]];
+       var leg = planarLoft(horse, pts, rs, legMat, { segments: 76, radial: 24, color: function (p,t) { return legColor(p,t,'front'); } });
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -492,9 +492,9 @@
+       var pts = [
+         [x,2.34,z*.35],[x+.015,1.91,z*.86],[x+.09,1.58,z],[x+.015,1.25,z],
+         [x-.035,.96,z],[x-.045,.69,z],[x-.07,.38,z],[x-.13,.19,z]
+       ];
+-      var rs = [[.15,.12],[.255,.19],[.175,.145],[.11,.098],[.123,.103],[.074,.072],[.103,.091],[.086,.083]];
++      var rs = [[.035,.03],[.23,.16],[.175,.145],[.11,.098],[.123,.103],[.074,.072],[.103,.091],[.086,.083]];
+       var leg = planarLoft(horse, pts, rs, legMat, { segments: 76, radial: 24, color: function (p,t) { return legColor(p,t,'front'); } });
+       leg.castShadow = true;
+       addHoof(horse, x-.13, z, .025);
+       // Chestnut: the small callosity on the inner foreleg.
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -502,9 +502,9 @@
+     }
+     function hindLeg(z, offset, far) {
+       var x = .82 + offset;
+       var pts = [
+-        [x,2.50,z],[x-.10,1.91,z],[x-.23,1.60,z],[x-.09,1.30,z],
++        [x,2.35,z*.30],[x-.10,1.91,z*.84],[x-.23,1.60,z],[x-.09,1.30,z],
+         [x+.17,.96,z],[x+.16,.68,z],[x+.10,.39,z],[x+.015,.19,z]
+       ];
+       var rs = [[.17,.13],[.32,.225],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
+       planarLoft(horse, pts, rs, legMat, { segments: 84, radial: 24, color: function (p,t) { return legColor(p,t,'hind'); } });
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -505,9 +505,9 @@
+       var pts = [
+         [x,2.35,z*.30],[x-.10,1.91,z*.84],[x-.23,1.60,z],[x-.09,1.30,z],
+         [x+.17,.96,z],[x+.16,.68,z],[x+.10,.39,z],[x+.015,.19,z]
+       ];
+-      var rs = [[.17,.13],[.32,.225],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
++      var rs = [[.035,.03],[.29,.19],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
+       planarLoft(horse, pts, rs, legMat, { segments: 84, radial: 24, color: function (p,t) { return legColor(p,t,'hind'); } });
+       addHoof(horse, x+.015, z, -.025);
+       if (!far) ellipsoid(horse, [x+.15,.99,z-Math.sign(z)*.09], [.043,.061,.016], darkCoat, 0);
+     }
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -629,9 +629,9 @@
+     // Tail dock and dozens of individually curved hairs create a soft silhouette.
+     var tailGroup = new THREE.Group();
+     tailGroup.position.set(1.18,2.40,0);
+     horse.add(tailGroup);
+-    ellipsoid(tailGroup, [.06,-.055,0], [.18,.22,.14], coat, .45);
++    planarLoft(tailGroup, [[0,.035,0],[.09,-.035,0],[.18,-.18,0]], [[.09,.075],[.105,.085],[.06,.06]], coat, { segments: 24, radial: 20 });
+     for (var h = 0; h < 58; h++) {
+       var spread = (random()-.5);
+       var endY = -1.67-random()*.27;
+       var endX = .38+random()*.24;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -334,9 +334,9 @@
+       new THREE.MeshStandardMaterial({ color: 0x171714, roughness: 0.63, envMapIntensity: 0.5 }),
+       new THREE.MeshStandardMaterial({ color: 0x24201b, roughness: 0.58, envMapIntensity: 0.5 }),
+       new THREE.MeshStandardMaterial({ color: 0x30271f, roughness: 0.62, envMapIntensity: 0.45 })
+     ];
+-    var hoofMat = new THREE.MeshPhysicalMaterial({ color: 0x282622, roughness: 0.4, clearcoat: 0.18, clearcoatRoughness: 0.45 });
++    var hoofMat = new THREE.MeshPhysicalMaterial({ color: 0x282622, roughness: 0.64, clearcoat: 0.05, clearcoatRoughness: 0.7, envMapIntensity: .28 });
+     var eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x090806, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7 });
+     var lidMat = new THREE.MeshStandardMaterial({ color: 0x38231b, roughness: 0.65 });
+     var nostrilMat = new THREE.MeshStandardMaterial({ color: 0x100e0c, roughness: 0.82 });
+ 
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -335,9 +335,9 @@
+       new THREE.MeshStandardMaterial({ color: 0x24201b, roughness: 0.58, envMapIntensity: 0.5 }),
+       new THREE.MeshStandardMaterial({ color: 0x30271f, roughness: 0.62, envMapIntensity: 0.45 })
+     ];
+     var hoofMat = new THREE.MeshPhysicalMaterial({ color: 0x282622, roughness: 0.64, clearcoat: 0.05, clearcoatRoughness: 0.7, envMapIntensity: .28 });
+-    var eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x090806, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7 });
++    var eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x050302, roughness: 0.14, clearcoat: .55, clearcoatRoughness: 0.08, envMapIntensity: .55 });
+     var lidMat = new THREE.MeshStandardMaterial({ color: 0x38231b, roughness: 0.65 });
+     var nostrilMat = new THREE.MeshStandardMaterial({ color: 0x100e0c, roughness: 0.82 });
+ 
+     function mesh(geometry, material, parent, cast) {
+
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,1000 --virtual-time-budget=10000 --screenshot=/tmp/opencode/horse-desktop-v5.png http://127.0.0.1:8765/index.html 2>&1 | tail -8
+1367018 bytes written to file /tmp/opencode/horse-desktop-v5.png
+> build · moonshotai/kimi-k3.1-pro
+[0m→ [0mRead /tmp/opencode/horse-desktop-v5.png 
+> build · moonshotai/kimi-k3.1-pro
+The visible cap artifacts are resolved. I’m making the final visual pass now: smoother upper-leg transitions, a continuous ground plane instead of a visible platform edge, and softer, more natural bay coloring.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -492,9 +492,9 @@
+       var pts = [
+         [x,2.34,z*.35],[x+.015,1.91,z*.86],[x+.09,1.58,z],[x+.015,1.25,z],
+         [x-.035,.96,z],[x-.045,.69,z],[x-.07,.38,z],[x-.13,.19,z]
+       ];
+-      var rs = [[.035,.03],[.23,.16],[.175,.145],[.11,.098],[.123,.103],[.074,.072],[.103,.091],[.086,.083]];
++      var rs = [[.24,.17],[.23,.16],[.175,.145],[.11,.098],[.123,.103],[.074,.072],[.103,.091],[.086,.083]];
+       var leg = planarLoft(horse, pts, rs, legMat, { segments: 76, radial: 24, color: function (p,t) { return legColor(p,t,'front'); } });
+       leg.castShadow = true;
+       addHoof(horse, x-.13, z, .025);
+       // Chestnut: the small callosity on the inner foreleg.
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -505,9 +505,9 @@
+       var pts = [
+         [x,2.35,z*.30],[x-.10,1.91,z*.84],[x-.23,1.60,z],[x-.09,1.30,z],
+         [x+.17,.96,z],[x+.16,.68,z],[x+.10,.39,z],[x+.015,.19,z]
+       ];
+-      var rs = [[.035,.03],[.29,.19],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
++      var rs = [[.31,.21],[.29,.19],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
+       planarLoft(horse, pts, rs, legMat, { segments: 84, radial: 24, color: function (p,t) { return legColor(p,t,'hind'); } });
+       addHoof(horse, x+.015, z, -.025);
+       if (!far) ellipsoid(horse, [x+.15,.99,z-Math.sign(z)*.09], [.043,.061,.016], darkCoat, 0);
+     }
+
+[0m✗ [0mEdit index.html failed
+[91m[1mError: [0mFound 2 matches for oldString, but expected exactly one. Add more surrounding context to make oldString unique, or set replaceAll to true to replace every occurrence.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -325,9 +325,9 @@
+       color: 0x7d3b23, roughness: 0.48, metalness: 0,
+       clearcoat: 0.13, clearcoatRoughness: 0.58,
+       map: coatTexture, bumpMap: coatTexture, bumpScale: 0.012, envMapIntensity: 0.58
+     });
+-    var coatPlain = new THREE.MeshPhysicalMaterial({ color: 0x7d3b23, roughness: 0.48, clearcoat: 0.10, clearcoatRoughness: 0.6, envMapIntensity: 0.55 });
++    var coatPlain = new THREE.MeshPhysicalMaterial({ color: 0x6b3020, roughness: 0.48, clearcoat: 0.10, clearcoatRoughness: 0.6, envMapIntensity: 0.55 });
+     var darkCoat = new THREE.MeshStandardMaterial({ color: 0x2c2420, roughness: 0.58, envMapIntensity: 0.45 });
+     var muzzleMat = new THREE.MeshPhysicalMaterial({ color: 0x332923, roughness: 0.54, clearcoat: 0.08, envMapIntensity: 0.45 });
+     var innerEarMat = new THREE.MeshStandardMaterial({ color: 0x4b2a25, roughness: 0.9, side: THREE.DoubleSide });
+     var hairMats = [
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -450,9 +450,9 @@
+ 
+     // The upper limbs rise well inside the ribcage, allowing the shoulder and
+     // haunch to emerge continuously without separate spherical muscle caps.
+ 
+-    var bay = new THREE.Color(0x7d3b23).convertSRGBToLinear();
++    var bay = new THREE.Color(0x6b3020).convertSRGBToLinear();
+     var blackPoint = new THREE.Color(0x292521).convertSRGBToLinear();
+     function legColor(p, t, kind) {
+       var high = kind === 'hind' ? 1.18 : 1.12;
+       var low = kind === 'hind' ? .72 : .68;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -663,9 +663,9 @@
+       var ctx = canvas.getContext('2d');
+       var image = ctx.createImageData(512,512);
+       for (var i=0;i<image.data.length;i+=4) {
+         var n = random()*24-12;
+-        image.data[i] = 145+n; image.data[i+1] = 141+n; image.data[i+2] = 119+n; image.data[i+3] = 255;
++        image.data[i] = 174+n; image.data[i+1] = 169+n; image.data[i+2] = 146+n; image.data[i+3] = 255;
+       }
+       ctx.putImageData(image,0,0);
+       for (var j=0;j<4200;j++) {
+         var x=random()*512,y=random()*512;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -673,9 +673,9 @@
+         ctx.lineWidth=.6;
+         ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(random()-.5)*3,y-random()*4);ctx.stroke();
+       }
+       var tex = new THREE.CanvasTexture(canvas);
+-      tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(9,9);
++      tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(30,30);
+       tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+       tex.encoding=THREE.sRGBEncoding;
+       return tex;
+     }
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -679,9 +679,9 @@
+       tex.encoding=THREE.sRGBEncoding;
+       return tex;
+     }
+     var groundTex = makeGroundTexture();
+-    var ground = mesh(new THREE.CircleGeometry(6.1,128), new THREE.MeshStandardMaterial({ color: 0xb1ab91, map: groundTex, roughness: 1, envMapIntensity: .18 }), scene, false);
++    var ground = mesh(new THREE.CircleGeometry(25,128), new THREE.MeshStandardMaterial({ color: 0xffffff, map: groundTex, roughness: 1, envMapIntensity: .18 }), scene, false);
+     ground.rotation.x=-Math.PI/2;
+     ground.position.y=-.012;
+     ground.receiveShadow=true;
+     var floor = mesh(new THREE.PlaneGeometry(180,180), new THREE.MeshStandardMaterial({ color: 0xc5c0af, roughness: 1, envMapIntensity: .12 }), scene, false);
+
+> build · moonshotai/kimi-k3.1-pro
+[0m✱ [0mGrep "0x7d3b23|color: 0x6b3020" [90min index.html · 2 matches[0m
+> build · moonshotai/kimi-k3.1-pro
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -321,9 +321,9 @@
+       return texture;
+     }
+     var coatTexture = makeCoatTexture();
+     var coat = new THREE.MeshPhysicalMaterial({
+-      color: 0x7d3b23, roughness: 0.48, metalness: 0,
++      color: 0x6b3020, roughness: 0.48, metalness: 0,
+       clearcoat: 0.13, clearcoatRoughness: 0.58,
+       map: coatTexture, bumpMap: coatTexture, bumpScale: 0.012, envMapIntensity: 0.58
+     });
+     var coatPlain = new THREE.MeshPhysicalMaterial({ color: 0x6b3020, roughness: 0.48, clearcoat: 0.10, clearcoatRoughness: 0.6, envMapIntensity: 0.55 });
+
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=390,844 --virtual-time-budget=9000 --screenshot=/tmp/opencode/horse-mobile.png http://127.0.0.1:8765/index.html 2>&1 | tail -5
+289796 bytes written to file /tmp/opencode/horse-mobile.png
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,1000 --virtual-time-budget=9000 --screenshot=/tmp/opencode/horse-desktop-v6.png http://127.0.0.1:8765/index.html 2>&1 | tail -5
+1358933 bytes written to file /tmp/opencode/horse-desktop-v6.png
+> build · moonshotai/kimi-k3.1-pro
+[0m→ [0mRead /tmp/opencode/horse-mobile.png 
+[0m→ [0mRead /tmp/opencode/horse-desktop-v6.png 
+> build · moonshotai/kimi-k3.1-pro
+The desktop scene is stable. The portrait test exposed a framing issue, so I’m adjusting the mobile lens and reset/zoom limits to keep the entire horse in view, and shortening the ears slightly for a more horse-like rather than donkey-like silhouette.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -157,9 +157,9 @@
+     </header>
+ 
+     <section class="intro">
+       <div class="eyebrow">EQUUS CABALLUS</div>
+-      <h1>Power,<br>in perfect<br><em>balance.</em></h1>
++      <h1>Power, <br>in perfect<br><em>balance.</em></h1>
+       <p class="description">A study of quiet strength and natural grace. Every curve, from the arch of the neck to the line of the hoof, is shaped by motion.</p>
+       <div class="specimen"><span>THE BAY HORSE</span><span class="rule"></span><span>№ 001</span></div>
+     </section>
+ 
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -502,9 +502,9 @@
+     }
+     function hindLeg(z, offset, far) {
+       var x = .82 + offset;
+       var pts = [
+-        [x,2.35,z*.30],[x-.10,1.91,z*.84],[x-.23,1.60,z],[x-.09,1.30,z],
++        [x,2.35,z*.20],[x-.10,1.91,z*.84],[x-.23,1.60,z],[x-.09,1.30,z],
+         [x+.17,.96,z],[x+.16,.68,z],[x+.10,.39,z],[x+.015,.19,z]
+       ];
+       var rs = [[.31,.21],[.29,.19],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
+       planarLoft(horse, pts, rs, legMat, { segments: 84, radial: 24, color: function (p,t) { return legColor(p,t,'hind'); } });
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -505,9 +505,9 @@
+       var pts = [
+         [x,2.35,z*.20],[x-.10,1.91,z*.84],[x-.23,1.60,z],[x-.09,1.30,z],
+         [x+.17,.96,z],[x+.16,.68,z],[x+.10,.39,z],[x+.015,.19,z]
+       ];
+-      var rs = [[.31,.21],[.29,.19],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
++      var rs = [[.31,.12],[.29,.19],[.215,.17],[.135,.112],[.135,.108],[.075,.073],[.104,.091],[.087,.083]];
+       planarLoft(horse, pts, rs, legMat, { segments: 84, radial: 24, color: function (p,t) { return legColor(p,t,'hind'); } });
+       addHoof(horse, x+.015, z, -.025);
+       if (!far) ellipsoid(horse, [x+.15,.99,z-Math.sign(z)*.09], [.043,.061,.016], darkCoat, 0);
+     }
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -576,9 +576,9 @@
+       var group = new THREE.Group();
+       neckGroup.add(group);
+       var z = side * .115;
+       planarLoft(group,
+-        [[-1.43,3.32,z],[-1.42,3.45,side*.145],[-1.405,3.62,side*.175],[-1.44,3.78,side*.19]],
++        [[-1.43,3.32,z],[-1.42,3.43,side*.145],[-1.405,3.55,side*.175],[-1.44,3.66,side*.19]],
+         [[.065,.045],[.079,.034],[.047,.022],[.002,.003]],
+         coatPlain, { segments: 38, radial: 20 });
+       var shape = new THREE.Shape();
+       shape.moveTo(-1.455,3.39);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -581,10 +581,10 @@
+         [[.065,.045],[.079,.034],[.047,.022],[.002,.003]],
+         coatPlain, { segments: 38, radial: 20 });
+       var shape = new THREE.Shape();
+       shape.moveTo(-1.455,3.39);
+-      shape.bezierCurveTo(-1.48,3.50,-1.465,3.65,-1.44,3.715);
+-      shape.bezierCurveTo(-1.40,3.61,-1.385,3.48,-1.41,3.40);
++      shape.bezierCurveTo(-1.48,3.47,-1.465,3.56,-1.44,3.615);
++      shape.bezierCurveTo(-1.40,3.55,-1.385,3.45,-1.41,3.40);
+       shape.closePath();
+       var inner = mesh(new THREE.ShapeGeometry(shape, 20), innerEarMat, group, false);
+       inner.position.z = side > 0 ? .183 : -.183;
+       return group;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -552,10 +552,10 @@
+     ellipsoid(neckGroup, [-2.095,2.575,0], [.18,.145,.153], muzzleMat, -.5);
+ 
+     // Eyes are set laterally, with a dark limbal sphere and a sculpted upper lid.
+     [-1, 1].forEach(function (side) {
+-      ellipsoid(neckGroup, [-1.665,3.145,side*.197], [.074,.061,.025], lidMat, -.30);
+-      ellipsoid(neckGroup, [-1.676,3.148,side*.216], [.049,.044,.022], eyeMat, -.30);
++      ellipsoid(neckGroup, [-1.665,3.145,side*.197], [.064,.053,.023], lidMat, -.30);
++      ellipsoid(neckGroup, [-1.676,3.148,side*.216], [.041,.037,.019], eyeMat, -.30);
+       curveTube(neckGroup, [
+         [-1.733,3.151,side*.226],[-1.70,3.192,side*.235],[-1.652,3.193,side*.229],[-1.615,3.164,side*.214]
+       ], .010, lidMat, 20);
+       // Nostril wing and deep oval opening.
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -690,9 +690,9 @@
+     // Restrained peripheral grass leaves the anatomy unobstructed.
+     var grassGeo = new THREE.ConeGeometry(.014,.16,3);
+     grassGeo.translate(0,.08,0);
+     var grassMat = new THREE.MeshStandardMaterial({ color: 0x6e7352, roughness: 1, side: THREE.DoubleSide });
+-    var grass = new THREE.InstancedMesh(grassGeo,grassMat,720);
++    var grass = new THREE.InstancedMesh(grassGeo,grassMat,480);
+     var dummy = new THREE.Object3D();
+     var gc = new THREE.Color();
+     for (var g=0;g<720;g++) {
+       var ga=random()*Math.PI*2;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -693,9 +693,9 @@
+     var grassMat = new THREE.MeshStandardMaterial({ color: 0x6e7352, roughness: 1, side: THREE.DoubleSide });
+     var grass = new THREE.InstancedMesh(grassGeo,grassMat,480);
+     var dummy = new THREE.Object3D();
+     var gc = new THREE.Color();
+-    for (var g=0;g<720;g++) {
++    for (var g=0;g<480;g++) {
+       var ga=random()*Math.PI*2;
+       var gr=2.7+Math.pow(random(),.65)*3.15;
+       dummy.position.set(Math.cos(ga)*gr,-.005,Math.sin(ga)*gr);
+       dummy.rotation.set((random()-.5)*.22,random()*Math.PI,(random()-.5)*.22);
+
+> build · moonshotai/kimi-k3.1-pro
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -736,9 +736,9 @@
+     var autoRotate=false,motion=true,dragging=false;
+     var pointerX=0,pointerY=0;
+     var canvas=renderer.domElement;
+     function resetView() {
+-      targetRadius=home.radius;targetTheta=home.theta;targetPhi=home.phi;
++      targetRadius=window.innerWidth<=700?13.8:home.radius;targetTheta=home.theta;targetPhi=home.phi;
+       autoRotate=false;
+       rotateBtn.classList.remove('active');rotateBtn.setAttribute('aria-pressed','false');
+     }
+     canvas.addEventListener('pointerdown',function(e){
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -756,9 +756,12 @@
+     canvas.addEventListener('pointerup',endDrag);
+     canvas.addEventListener('pointercancel',endDrag);
+     canvas.style.cursor='grab';
+     canvas.addEventListener('wheel',function(e){
+-      e.preventDefault();targetRadius+=e.deltaY*.006;targetRadius=Math.max(6.4,Math.min(13,targetRadius));
++      e.preventDefault();
++      targetRadius+=e.deltaY*.006;
++      var portrait=window.innerWidth<=700;
++      targetRadius=Math.max(portrait?9:6.4,Math.min(portrait?20:13,targetRadius));
+     },{passive:false});
+     canvas.addEventListener('dblclick',resetView);
+ 
+     var motionBtn=document.getElementById('motionBtn');
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -786,13 +786,14 @@
+ 
+     function resize(){
+       var w=window.innerWidth,h=window.innerHeight;
+       camera.aspect=w/h;
++      camera.fov=w<=700?42:35;
+       if(w>700){camera.setViewOffset(w,h,-w*.105,0,w,h);}
+       else{
+         camera.clearViewOffset();
+         // Portrait screens retain the whole animal beneath the heading.
+-        targetRadius=Math.max(targetRadius,10.4);
++        targetRadius=Math.max(targetRadius,13.8);
+       }
+       camera.updateProjectionMatrix();renderer.setSize(w,h);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+     }
+     window.addEventListener('resize',resize);
+
+> build · moonshotai/kimi-k3.1-pro
+The mobile camera is now framed for the full animal, including a mobile-safe reset and zoom range. I’m doing the final offline/browser checks and checking both landscape and portrait renders.
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=390,844 --virtual-time-budget=15000 --screenshot=/tmp/opencode/horse-final-mobile.png file:///home/aiman/Desktop/horse-eval/runs/kimi-k3.1-pro/index.html 2>&1 | tail -5
+177467 bytes written to file /tmp/opencode/horse-final-mobile.png
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,1000 --virtual-time-budget=12000 --screenshot=/tmp/opencode/horse-final-desktop.png file:///home/aiman/Desktop/horse-eval/runs/kimi-k3.1-pro/index.html 2>&1 | tail -5
+1343467 bytes written to file /tmp/opencode/horse-final-desktop.png
+> build · moonshotai/kimi-k3.1-pro
+[0m→ [0mRead /tmp/opencode/horse-final-mobile.png 
+[0m→ [0mRead /tmp/opencode/horse-final-desktop.png 
+> build · moonshotai/kimi-k3.1-pro
+The offline desktop render is clean. I’m making two last refinements: a little more portrait margin around the muzzle, and fuller shoulder/haunch blending into the ribcage. I’m also ensuring the loading veil cannot linger in slow software-rendered browsers.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -91,9 +91,9 @@
+     .drag-hint { width: 230px; text-align: right; font-size: 8px; letter-spacing: .15em; color: var(--muted); }
+     .drag-hint svg { width: 15px; height: 15px; margin-right: 8px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.2; }
+     #loader {
+       position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      background: #d8d3c5; transition: opacity .7s ease, visibility .7s;
++      background: #d8d3c5; transition: opacity .45s ease;
+     }
+     #loader.hidden { opacity: 0; visibility: hidden; }
+     .loader-mark { font-family: Georgia, serif; font-size: 46px; font-style: italic; }
+     .loader-text { margin-top: 14px; font-size: 8px; letter-spacing: .3em; color: var(--muted); }
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -825,9 +825,9 @@
+       else if(normalized<3.7){viewNumber.textContent='02';viewLabel.textContent='PROFILE VIEW';}
+       else{viewNumber.textContent='03';viewLabel.textContent='REAR VIEW';}
+ 
+       renderer.render(scene,camera);
+-      if(firstFrame){firstFrame=false;setTimeout(function(){loader.classList.add('hidden');},280);}
++      if(firstFrame){firstFrame=false;setTimeout(function(){loader.classList.add('hidden');},120);}
+     }
+     renderer.setAnimationLoop(animate);
+   })();
+   </script>
+
+[0m$ [0mpython3 - <<'PY'
+mods = ['selenium', 'playwright', 'websocket', 'websockets']
+for m in mods:
+    try:
+        __import__(m)
+        print(m + ': available')
+    except ImportError:
+        print(m + ': unavailable')
+PY
+selenium: unavailable
+playwright: unavailable
+websocket: unavailable
+websockets: unavailable
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -736,9 +736,9 @@
+     var autoRotate=false,motion=true,dragging=false;
+     var pointerX=0,pointerY=0;
+     var canvas=renderer.domElement;
+     function resetView() {
+-      targetRadius=window.innerWidth<=700?13.8:home.radius;targetTheta=home.theta;targetPhi=home.phi;
++      targetRadius=window.innerWidth<=700?14.7:home.radius;targetTheta=home.theta;targetPhi=home.phi;
+       autoRotate=false;
+       rotateBtn.classList.remove('active');rotateBtn.setAttribute('aria-pressed','false');
+     }
+     canvas.addEventListener('pointerdown',function(e){
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -791,9 +791,9 @@
+       if(w>700){camera.setViewOffset(w,h,-w*.105,0,w,h);}
+       else{
+         camera.clearViewOffset();
+         // Portrait screens retain the whole animal beneath the heading.
+-        targetRadius=Math.max(targetRadius,13.8);
++        targetRadius=Math.max(targetRadius,14.7);
+       }
+       camera.updateProjectionMatrix();renderer.setSize(w,h);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+     }
+     window.addEventListener('resize',resize);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -787,8 +787,9 @@
+     function resize(){
+       var w=window.innerWidth,h=window.innerHeight;
+       camera.aspect=w/h;
+       camera.fov=w<=700?42:35;
++      target.x=w<=700?-.18:-.03;
+       if(w>700){camera.setViewOffset(w,h,-w*.105,0,w,h);}
+       else{
+         camera.clearViewOffset();
+         // Portrait screens retain the whole animal beneath the heading.
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -438,9 +438,9 @@
+ 
+     // Barrel: deep through the chest, gently tucked at the flank, rounded at croup.
+     planarLoft(breathingGroup,
+       [[-1.29,2.06,0],[-1.16,2.05,0],[-.82,2.055,0],[-.28,2.03,0],[.28,2.055,0],[.76,2.10,0],[1.08,2.15,0],[1.25,2.16,0]],
+-      [[.035,.04],[.43,.29],[.61,.425],[.575,.445],[.55,.42],[.565,.365],[.37,.24],[.025,.03]],
++      [[.035,.04],[.43,.31],[.61,.50],[.575,.445],[.55,.42],[.565,.48],[.37,.26],[.025,.03]],
+       coat, { segments: 96, radial: 36, uvLength: 1.4,
+         shape: function (p, t, a) {
+           // A slightly flatter ribcage and soft underside are more equine than a sphere.
+           if (p.y < 1.94) p.y = 1.94 + (p.y - 1.94) * .92;
+
+> build · moonshotai/kimi-k3.1-pro
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=390,844 --virtual-time-budget=12000 --screenshot=/tmp/opencode/horse-verified-mobile.png file:///home/aiman/Desktop/horse-eval/runs/kimi-k3.1-pro/index.html 2>&1 | tail -5
+299747 bytes written to file /tmp/opencode/horse-verified-mobile.png
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,1000 --virtual-time-budget=10000 --screenshot=/tmp/opencode/horse-verified-desktop.png file:///home/aiman/Desktop/horse-eval/runs/kimi-k3.1-pro/index.html 2>&1 | tail -5
+1345184 bytes written to file /tmp/opencode/horse-verified-desktop.png
+> build · moonshotai/kimi-k3.1-pro
+[0m→ [0mRead /tmp/opencode/horse-verified-mobile.png 
+[0m→ [0mRead /tmp/opencode/horse-verified-desktop.png 
+> build · moonshotai/kimi-k3.1-pro
+Both final renders pass: the horse is fully framed on desktop and mobile, the loading veil clears correctly, and the file runs directly from `file://` with no network dependency.
+[0m$ [0mpython3 - <<'PY'
+from pathlib import Path
+p = Path('index.html')
+s = p.read_text()
+checks = {
+    'Three.js embedded': '/*__THREE_JS__*/' not in s and 'THREE.WebGLRenderer' in s,
+    'No external script tags': '<script src=' not in s,
+    'HTML closed': s.rstrip().endswith('</html>'),
+    'Offline file present': p.exists() and p.stat().st_size > 600000,
+}
+for name, ok in checks.items():
+    print(('PASS' if ok else 'FAIL') + '  ' + name)
+print(f'File: {p.resolve()}')
+print(f'Size: {p.stat().st_size:,} bytes')
+PY
+PASS  Three.js embedded
+PASS  No external script tags
+PASS  HTML closed
+PASS  Offline file present
+File: /home/aiman/Desktop/horse-eval/runs/kimi-k3.1-pro/index.html
+Size: 645,542 bytes
+> build · moonshotai/kimi-k3.1-pro
+Created [index.html](index.html) — a complete, self-contained Three.js experience.
+
+- Procedurally modeled bay horse with detailed anatomy, mane, tail, and hooves
+- Realistic materials, daylight reflections, shadows, and subtle idle animation
+- Drag-to-orbit, scroll-to-zoom, auto-rotation, pause, and reset controls
+- Responsive desktop and mobile layouts
+- Three.js embedded; works entirely offline
+
+Tested successfully in Chrome at desktop and mobile sizes.
+[90mwaiting for 1 background job[0m
+> build · moonshotai/kimi-k3.1-pro
+The temporary test server has stopped. The completed [index.html](index.html) remains saved and fully self-contained for offline use.

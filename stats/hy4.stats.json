@@ -1,0 +1,117 @@
+{
+  "range": {
+    "from": 1796259038554,
+    "to": 1796261764297
+  },
+  "sessions": 3,
+  "subagents": 0,
+  "prompts": 3,
+  "steps": 111,
+  "tokens": {
+    "input": 272562,
+    "output": 38044,
+    "reasoning": 161187,
+    "cache": {
+      "read": 15265280,
+      "write": 0
+    }
+  },
+  "cost": 1.3667351990000003,
+  "tools": {
+    "mode": "detail",
+    "totals": {
+      "calls": 113,
+      "succeeded": 113,
+      "failed": 0,
+      "unfinished": 0
+    },
+    "usage": [
+      {
+        "name": "shell",
+        "calls": 39,
+        "succeeded": 39,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 513
+      },
+      {
+        "name": "edit",
+        "calls": 37,
+        "succeeded": 37,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 10
+      },
+      {
+        "name": "read",
+        "calls": 32,
+        "succeeded": 32,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 61.5
+      },
+      {
+        "name": "write",
+        "calls": 4,
+        "succeeded": 4,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 7
+      },
+      {
+        "name": "grep",
+        "calls": 1,
+        "succeeded": 1,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 11
+      }
+    ]
+  },
+  "activeDays": 1,
+  "streak": 1,
+  "activity": [
+    {
+      "date": "2026-12-02",
+      "steps": 111
+    }
+  ],
+  "models": [
+    {
+      "model": {
+        "id": "tencent/hy4",
+        "providerID": "openrouter",
+        "variant": "high"
+      },
+      "steps": 107,
+      "tokens": {
+        "input": 252424,
+        "output": 37678,
+        "reasoning": 146146,
+        "cache": {
+          "read": 15257600,
+          "write": 0
+        }
+      },
+      "cost": 1.3110846400000007
+    },
+    {
+      "model": {
+        "id": "tencent/hy4",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 4,
+      "tokens": {
+        "input": 20138,
+        "output": 366,
+        "reasoning": 15041,
+        "cache": {
+          "read": 7680,
+          "write": 0
+        }
+      },
+      "cost": 0.055650558999999995
+    }
+  ]
+}

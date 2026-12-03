@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Horse — procedural three.js</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #12100d; }
+  #app, #app canvas { position: fixed; inset: 0; display: block; }
+  #hud {
+    position: fixed; top: 26px; left: 30px; z-index: 5;
+    color: #fff8ec; pointer-events: none; user-select: none;
+    font-family: Georgia, 'Times New Roman', serif;
+    text-shadow: 0 1px 8px rgba(30, 20, 5, 0.55);
+    opacity: 0; transition: opacity 1.6s ease 0.4s;
+  }
+  body.ready #hud { opacity: 1; }
+  #hud h1 { font-size: 24px; font-weight: normal; letter-spacing: 0.35em; margin: 0 0 5px 2px; }
+  #hud p  { font-size: 11px; letter-spacing: 0.22em; margin: 0; opacity: 0.8; font-family: Verdana, sans-serif; }
+  #hint {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 5;
+    color: #fff8ec; opacity: 0; pointer-events: none; user-select: none;
+    font: 10.5px Verdana, sans-serif; letter-spacing: 0.18em;
+    text-shadow: 0 1px 6px rgba(30, 20, 5, 0.6);
+    transition: opacity 1.6s ease 1.2s;
+  }
+  body.ready #hint { opacity: 0.62; }
+  #overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    background: #17130e; color: #e8d9b5;
+    font: 12px Verdana, sans-serif; letter-spacing: 0.25em;
+    transition: opacity 0.9s ease; 
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay .box { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  #overlay.error { background: #2a1414; color: #ffb9a9; }
+  .spinner {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid rgba(232, 217, 181, 0.25);
+    border-top-color: #e8d9b5;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="hud">
+  <h1>THE HORSE</h1>
+  <p>A PROCEDURAL STUDY &middot; THREE.JS</p>
+</div>
+<div id="hint">drag&nbsp;&mdash;&nbsp;orbit&ensp;&middot;&ensp;scroll&nbsp;&mdash;&nbsp;zoom&ensp;&middot;&ensp;right-drag&nbsp;&mdash;&nbsp;pan</div>
+<div id="overlay"><div class="box"><div class="spinner"></div><div id="status">SADDLING&hellip;</div></div></div>
+
+<script>
+  // ---- graceful-failure boot guard (runs before the module) ----
+  window.__horseBootOK = false;
+  window.__horseFail = function (msg) {
+    var ov = document.getElementById('overlay');
+    if (!ov) return;
+    ov.classList.remove('hidden'); ov.classList.add('error');
+    var st = document.getElementById('status');
+    if (st) st.textContent = 'COULD NOT START — ' + msg;
+    var sp = ov.querySelector('.spinner'); if (sp) sp.style.display = 'none';
+  };
+  window.addEventListener('error', function (e) { if (!window.__horseBootOK) window.__horseFail(e.message || 'unknown error'); });
+  window.addEventListener('unhandledrejection', function (e) { if (!window.__horseBootOK) window.__horseFail(String(e.reason || 'rejected')); });
+  if (typeof HTMLScriptElement === 'undefined' || !HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) {
+    window.__horseFail('this browser lacks import-map support');
+  }
+  setTimeout(function () { if (!window.__horseBootOK) window.__horseFail('three.js did not load — check your internet connection'); }, 20000);
+</script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+try {
+/* ================================================================
+   THE HORSE — a fully procedural animal.
+   Every shape is lofted from anatomical cross-section keyframes,
+   every marking is painted per-vertex, every texture is drawn
+   at runtime. No external assets. Units are metres; the horse
+   stands 1.62 m at the withers, faces +X, mane falls on +Z.
+   ================================================================ */
+
+// ---------------- deterministic RNG (same horse every load) ------
+function mulberry32(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261202);
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp  = (a, b, t) => a + (b - a) * t;
+const smooth = (e0, e1, x) => { let t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+
+// ---------------- canvas texture helpers -------------------------
+function makeCanvas(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  return c;
+}
+let MAX_ANISO = 4;
+function canvasTex(canvas, srgb) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = MAX_ANISO;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// ---------------- monotone-cubic keyframe interpolation ----------
+// Fritsch–Carlson style tangents: smooth C1 curves that never
+// overshoot the data — safe for anatomical profiles.
+const keyCache = new WeakMap();
+function fieldInterp(keys, field) {
+  const n = keys.length;
+  const xs = new Array(n), ys = new Array(n);
+  for (let i = 0; i < n; i++) { xs[i] = keys[i].a; ys[i] = keys[i][field]; }
+  const d = new Array(n - 1), m = new Array(n);
+  for (let i = 0; i < n - 1; i++) d[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] <= 0) m[i] = 0;
+    else m[i] = 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]);
+  }
+  return function (x) {
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 0;
+    while (i < n - 2 && x > xs[i + 1]) i++;
+    const h = xs[i + 1] - xs[i];
+    const t = (x - xs[i]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[i]
+         + (t3 - 2 * t2 + t) * h * m[i]
+         + (-2 * t3 + 3 * t2) * ys[i + 1]
+         + (t3 - t2) * h * m[i + 1];
+  };
+}
+function evalKeys(keys, a) {
+  let fns = keyCache.get(keys);
+  if (!fns) {
+    fns = {};
+    const fields = new Set();
+    for (const k of keys) for (const f in k) if (f !== 'a') fields.add(f);
+    for (const f of fields) fns[f] = fieldInterp(keys, f);
+    keyCache.set(keys, fns);
+  }
+  const out = { a };
+  for (const f in fns) out[f] = fns[f](a);
+  return out;
+}
+// Sample keyframes into loftable cross-sections.
+// A section is an ellipse (rx lateral, ry vertical) centred at (a, c).
+function sectionsFromKeys(keys, count) {
+  const a0 = keys[0].a, a1 = keys[keys.length - 1].a, out = [];
+  for (let i = 0; i <= count; i++) {
+    const a = lerp(a0, a1, i / count);
+    const k = evalKeys(keys, a);
+    out.push({
+      a,
+      c: (k.top + k.bot) * 0.5,
+      ry: Math.max(Math.abs(k.top - k.bot) * 0.5, 0.001),
+      rx: Math.max(k.w * 0.5, 0.001),
+      cz: k.cz || 0
+    });
+  }
+  return out;
+}
+
+// ---------------- the loft ---------------------------------------
+// Sweeps ring cross-sections along the local +X axis.
+// smooth vertex normals from wrapped finite differences, so the
+// UV seam is invisible. Optional super-ellipse "squareness"
+// (2 = ellipse, >2 = fuller, more organic barrel).
+function loft(sections, radial, opts = {}) {
+  const N = sections.length, R = Math.max(3, radial | 0);
+  const squareness = opts.squareness || 2;
+  const e = 2 / squareness;
+  const spow = v => Math.sign(v) * Math.pow(Math.abs(v), e);
+  const vCount = N * (R + 1);
+  const positions = new Float32Array(vCount * 3);
+  const normals  = new Float32Array(vCount * 3);
+  const colors   = new Float32Array(vCount * 3);
+  const uvs      = new Float32Array(vCount * 2);
+  let avgR = 0;
+  for (const s of sections) avgR += (s.rx + s.ry) * 0.5;
+  avgR = Math.max(avgR / N, 0.002);
+  const uvD = opts.uvDensity ?? 1.6;
+  const colFn = opts.colorFn;
+  const col = new THREE.Color();
+
+  for (let i = 0; i < N; i++) {
+    const s = sections[i];
+    for (let j = 0; j <= R; j++) {
+      const ang = (j / R) * Math.PI * 2;
+      const sa = Math.sin(ang), ca = Math.cos(ang);
+      const vi = i * (R + 1) + j;
+      positions[vi * 3]     = s.a;
+      positions[vi * 3 + 1] = s.c + spow(sa) * s.ry;
+      positions[vi * 3 + 2] = s.cz + spow(ca) * s.rx;
+      uvs[vi * 2]     = (j / R) * Math.PI * 2 * avgR * uvD;
+      uvs[vi * 2 + 1] = s.a * uvD;
+      if (colFn) {
+        colFn(s, ang, sa, ca, col);
+        colors[vi * 3] = col.r; colors[vi * 3 + 1] = col.g; colors[vi * 3 + 2] = col.b;
+      } else {
+        colors[vi * 3] = colors[vi * 3 + 1] = colors[vi * 3 + 2] = 1;
+      }
+    }
+  }
+  // wrapped finite-difference normals (seam-safe)
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j <= R; j++) {
+      const jp = (j + 1) % R, jm = (j - 1 + R) % R;
+      const ip = Math.min(i + 1, N - 1), im = Math.max(i - 1, 0);
+      const rj = i * (R + 1);
+      const pj = rj + jp, qj = rj + jm, r1 = ip * (R + 1) + j, r2 = im * (R + 1) + j;
+      const t1x = positions[pj * 3] - positions[qj * 3];
+      const t1y = positions[pj * 3 + 1] - positions[qj * 3 + 1];
+      const t1z = positions[pj * 3 + 2] - positions[qj * 3 + 2];
+      const t2x = positions[r1 * 3] - positions[r2 * 3];
+      const t2y = positions[r1 * 3 + 1] - positions[r2 * 3 + 1];
+      const t2z = positions[r1 * 3 + 2] - positions[r2 * 3 + 2];
+      let nx = t2y * t1z - t2z * t1y;
+      let ny = t2z * t1x - t2x * t1z;
+      let nz = t2x * t1y - t2y * t1x;
+      const L = Math.hypot(nx, ny, nz) || 1;
+      const vi = i * (R + 1) + j;
+      normals[vi * 3] = nx / L; normals[vi * 3 + 1] = ny / L; normals[vi * 3 + 2] = nz / L;
+    }
+  }
+  const indices = [];
+  for (let i = 0; i < N - 1; i++) {
+    for (let j = 0; j < R; j++) {
+      const a = i * (R + 1) + j, b = (i + 1) * (R + 1) + j;
+      const c = (i + 1) * (R + 1) + j + 1, d2 = i * (R + 1) + j + 1;
+      indices.push(a, b, c, a, c, d2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// ---------------- renderer / scene ------------------------------
+const overlay = document.getElementById('overlay');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById('app').appendChild(renderer.domElement);
+MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xe7d3a8, 0.014);
+
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.2, 900);
+camera.position.set(3.2, 1.5, 4.0);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.02, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 1.4;
+controls.maxDistance = 16;
+controls.maxPolarAngle = 1.535;
+controls.autoRotate = true;
+controls.autoRotateSpeed = -0.5;
+controls.addEventListener('start', () => { controls.autoRotate = false; });
+
+// ---------------- light ------------------------------------------
+const sunDir = new THREE.Vector3(6.5, 7.5, 4.0).normalize();
+const sun = new THREE.DirectionalLight(0xffdcb0, 3.0);
+sun.position.copy(sunDir).multiplyScalar(18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 6; sun.shadow.camera.far = 40;
+sun.shadow.camera.left = -4.4; sun.shadow.camera.right = 4.4;
+sun.shadow.camera.top = 4.4; sun.shadow.camera.bottom = -4.4;
+sun.shadow.bias = -0.0002;
+sun.shadow.normalBias = 0.025;
+scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xbcd4f0, 0x8a7455, 0.35));
+
+// ---------------- procedural textures ----------------------------
+const skyCanvas = makeCanvas(64, 512, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0.00, '#5d8fc4');
+  gr.addColorStop(0.35, '#7fa4d0');
+  gr.addColorStop(0.46, '#c3cbcd');
+  gr.addColorStop(0.50, '#f2dfb4');
+  gr.addColorStop(0.56, '#cbb791');
+  gr.addColorStop(1.00, '#8a7355');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+const skyTex = canvasTex(skyCanvas, true);
+skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping;
+
+const coatCanvas = makeCanvas(512, 512, (g, w, h) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 420; i++) {
+    const x = rand() * w, y = rand() * h, r = 6 + rand() * 34;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const a = 0.04 + rand() * 0.07;
+    gr.addColorStop(0, `rgba(70,45,25,${a})`);
+    gr.addColorStop(1, 'rgba(70,45,25,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 220; i++) {
+    const x = rand() * w, y = rand() * h, r = 10 + rand() * 50;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(255,240,215,${0.03 + rand() * 0.05})`);
+    gr.addColorStop(1, 'rgba(255,240,215,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 2600; i++) {
+    const x = rand() * w, y = rand() * h;
+    g.fillStyle = rand() > 0.5 ? 'rgba(45,28,14,0.045)' : 'rgba(255,245,230,0.05)';
+    g.fillRect(x, y, 1.6, 1.6);
+  }
+});
+const coatTex = canvasTex(coatCanvas, true);
+
+const noiseCanvas = makeCanvas(256, 256, (g, w, h) => {
+  g.fillStyle = '#8f8f8f'; g.fillRect(0, 0, w, h);
+  for (const size of [8, 16, 32, 64, 128]) {
+    const oct = document.createElement('canvas');
+    oct.width = oct.height = size;
+    const og = oct.getContext('2d');
+    const img = og.createImageData(size, size);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 95 + rand() * 165 | 0;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    og.putImageData(img, 0, 0);
+    g.globalAlpha = 0.45;
+    g.imageSmoothingEnabled = true;
+    g.drawImage(oct, 0, 0, w, h);
+  }
+  g.globalAlpha = 1;
+});
+const noiseTex = canvasTex(noiseCanvas, false);
+
+const groundCanvas = makeCanvas(512, 512, (g, w, h) => {
+  g.fillStyle = '#55683c'; g.fillRect(0, 0, w, h);
+  const cols = ['#48582f', '#66744a', '#75713f', '#3f5030', '#7d7c42'];
+  for (let i = 0; i < 900; i++) {
+    const x = rand() * w, y = rand() * h, r = 5 + rand() * 42;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const c = cols[(rand() * cols.length) | 0];
+    const a = 0.05 + rand() * 0.09;
+    gr.addColorStop(0, hexA(c, a));
+    gr.addColorStop(1, hexA(c, 0));
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 5200; i++) {
+    const x = rand() * w, y = rand() * h;
+    g.fillStyle = rand() > 0.45 ? 'rgba(30,42,18,0.10)' : 'rgba(150,150,90,0.08)';
+    g.fillRect(x, y, 1.8, 1.8);
+  }
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+});
+const groundTex = canvasTex(groundCanvas, true);
+groundTex.repeat.set(26, 26);
+
+const aoCanvas = makeCanvas(256, 256, (g, w, h) => {
+  const cx = w / 2, cy = h / 2;
+  const gr = g.createRadialGradient(cx, cy, 0, cx, cy, w / 2);
+  gr.addColorStop(0, 'rgba(0,0,0,0.52)');
+  gr.addColorStop(0.55, 'rgba(0,0,0,0.35)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 60; i++) {
+    const an = rand() * Math.PI * 2, r = w * (0.36 + rand() * 0.12);
+    const x = cx + Math.cos(an) * r, y = cy + Math.sin(an) * r;
+    const rr = 4 + rand() * 18;
+    const dg = g.createRadialGradient(x, y, 0, x, y, rr);
+    dg.addColorStop(0, `rgba(0,0,0,${0.25 + rand() * 0.4})`);
+    dg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = dg; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+  }
+});
+const aoTex = new THREE.CanvasTexture(aoCanvas);
+
+const glowCanvas = makeCanvas(128, 128, (g, w, h) => {
+  const cx = w / 2, cy = h / 2;
+  const gr = g.createRadialGradient(cx, cy, 0, cx, cy, w / 2);
+  gr.addColorStop(0, 'rgba(255,244,224,1)');
+  gr.addColorStop(0.25, 'rgba(255,228,180,0.55)');
+  gr.addColorStop(1, 'rgba(255,220,170,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+const glowTex = new THREE.CanvasTexture(glowCanvas);
+glowTex.colorSpace = THREE.SRGBColorSpace;
+
+const cloudCanvas = makeCanvas(256, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  for (let i = 0; i < 5; i++) {
+    const x = 40 + rand() * (w - 80), y = 30 + rand() * (h - 60);
+    const r = 22 + rand() * 34;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(255,250,240,${0.5 + rand() * 0.3})`);
+    gr.addColorStop(1, 'rgba(255,250,240,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+});
+const cloudTex = new THREE.CanvasTexture(cloudCanvas);
+cloudTex.colorSpace = THREE.SRGBColorSpace;
+
+// ---------------- sky, sun, clouds -------------------------------
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(400, 32, 16),
+  new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })
+);
+scene.add(sky);
+
+const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.85, fog: false, depthWrite: false
+}));
+sunSprite.position.copy(sunDir).multiplyScalar(330);
+sunSprite.scale.set(70, 70, 1);
+scene.add(sunSprite);
+
+const clouds = [];
+for (let i = 0; i < 7; i++) {
+  const c = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: cloudTex, transparent: true, opacity: 0.35 + rand() * 0.3, fog: false, depthWrite: false
+  }));
+  const az = rand() * Math.PI * 2, el = 0.12 + rand() * 0.3;
+  c.position.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(300);
+  const s = 50 + rand() * 70;
+  c.scale.set(s, s * 0.42, 1);
+  scene.add(c); clouds.push(c);
+}
+
+// ---------------- environment (PMREM of a tiny sky scene) ---------
+{
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(80, 32, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
+  ));
+  const sunBall = new THREE.Mesh(
+    new THREE.SphereGeometry(5, 16, 8),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(24, 18, 11) })
+  );
+  sunBall.position.copy(sunDir).multiplyScalar(70);
+  envScene.add(sunBall);
+  const bounce = new THREE.Mesh(
+    new THREE.CircleGeometry(70, 24),
+    new THREE.MeshBasicMaterial({ color: 0x6f6248 })
+  );
+  bounce.rotation.x = -Math.PI / 2; bounce.position.y = -10;
+  envScene.add(bounce);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+}
+
+// ---------------- ground & grass ---------------------------------
+const groundMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, metalness: 0, envMapIntensity: 0.35 });
+const ground = new THREE.Mesh(new THREE.CircleGeometry(140, 64), groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const aoDisc = new THREE.Mesh(
+  new THREE.CircleGeometry(1.35, 40),
+  new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.5, depthWrite: false })
+);
+aoDisc.rotation.x = -Math.PI / 2;
+aoDisc.position.set(-0.15, 0.004, 0);
+aoDisc.scale.set(1.15, 0.85, 1);
+scene.add(aoDisc);
+
+const uWind = { value: 0 };
+const grassMat = new THREE.MeshStandardMaterial({
+  vertexColors: true, side: THREE.DoubleSide, roughness: 0.9, metalness: 0, envMapIntensity: 0.3
+});
+grassMat.onBeforeCompile = (shader) => {
+  shader.uniforms.uWind = uWind;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nuniform float uWind;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec4 gw = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float sw = sin(uWind * 1.35 + gw.x * 0.85 + gw.z * 0.65)
+                 + 0.5 * sin(uWind * 2.2 + gw.z * 1.7 + gw.x * 0.4);
+        float hf = smoothstep(0.04, 0.34, position.y);
+        transformed.x += sw * 0.05 * hf;
+        transformed.z += sw * 0.02 * hf;
+      #endif`);
+};
+const bladeGeo = (() => {
+  const g = new THREE.PlaneGeometry(1, 1, 1, 5);
+  const pos = g.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cBase = new THREE.Color(0x3d4d24), cTip = new THREE.Color(0x8f9a49);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getY(i) + 0.5;
+    const wdt = 0.016 * (1 - t * 0.85) + 0.002;
+    pos.setX(i, pos.getX(i) * wdt);
+    pos.setY(i, t * 0.34);
+    pos.setZ(i, t * t * 0.045);
+    tmp.copy(cBase).lerp(cTip, Math.pow(t, 0.7));
+    colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
+})();
+const grass = new THREE.InstancedMesh(bladeGeo, grassMat, 2400);
+{
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler();
+  const sv = new THREE.Vector3(), pv = new THREE.Vector3(), col = new THREE.Color();
+  for (let i = 0; i < 2400; i++) {
+    const inner = i < 900;
+    const r = inner ? 0.42 + 5.6 * Math.sqrt(rand()) : 6 + 15 * Math.sqrt(rand());
+    const th = rand() * Math.PI * 2;
+    pv.set(Math.cos(th) * r, 0, Math.sin(th) * r);
+    eu.set(0, rand() * Math.PI, (rand() - 0.5) * 0.25);
+    q.setFromEuler(eu);
+    const sc = inner ? 0.55 + rand() * 0.75 : 0.8 + rand() * 0.9;
+    sv.set(sc, sc * (0.65 + rand() * 0.95), 1);
+    m.compose(pv, q, sv);
+    grass.setMatrixAt(i, m);
+    col.setHSL(0.22 + rand() * 0.06, 0.3 + rand() * 0.25, 0.3 + rand() * 0.2);
+    grass.setColorAt(i, col);
+  }
+  grass.instanceMatrix.needsUpdate = true;
+  if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  grass.receiveShadow = true;
+  grass.frustumCulled = false; // instances live far outside the blade's own bounds
+}
+scene.add(grass);
+
+/* ================================================================
+   THE HORSE
+   ================================================================ */
+
+const COAT = new THREE.Color(0x8a5733);        // rich bay
+const COAT_HEAD = new THREE.Color(0x7c4c2c);   // slightly darker head
+const MUZZLE = new THREE.Color(0x2a1c12);      // soft dark muzzle skin
+const WHITE_MARK = new THREE.Color(0xf2eadf);  // white markings
+const HAIR_ROOT = new THREE.Color(0x191310);   // mane/tail root
+const HAIR_TIP = new THREE.Color(0x33231a);    // sun-warmed tips
+
+// generic bay coat with belly shading
+function coatColorFn(base) {
+  return (s, ang, sa, ca, out) => {
+    const topF = 0.5 + 0.5 * sa;
+    const v = (0.9 + 0.1 * topF) * (0.965 + 0.035 * Math.sin(s.a * 1.7 + 1.2));
+    out.copy(base).multiplyScalar(v);
+  };
+}
+const defaultCoatColor = coatColorFn(COAT);
+
+// body: bay + dorsal stripe shading along the spine
+function bodyColor(s, ang, sa, ca, out) {
+  defaultCoatColor(s, ang, sa, ca, out);
+  const topF = 0.5 + 0.5 * sa;
+  const z = s.cz + ca * s.rx;
+  const zf = Math.exp(-Math.pow(z / 0.06, 2));
+  out.multiplyScalar(1 - 0.07 * zf * topF);
+}
+// head: bay + dark muzzle + white blaze with wavy edges
+function headColor(s, ang, sa, ca, out) {
+  const topF = 0.5 + 0.5 * sa;
+  out.copy(COAT_HEAD).multiplyScalar(0.9 + 0.1 * topF);
+  const dk = smooth(0.42, 0.52, s.a);
+  if (dk > 0) out.lerp(MUZZLE, dk * 0.8);
+  if (sa > 0) {
+    const bw = 0.015 + 0.004 * Math.sin(s.a * 21) + 0.003 * Math.sin(s.a * 7.3 + 2);
+    const m = smooth(bw + 0.008, bw - 0.006, Math.abs(ca * s.rx))
+            * smooth(0.015, 0.05, s.a) * smooth(0.585, 0.53, s.a);
+    if (m > 0) out.lerp(WHITE_MARK, m * 0.96);
+  }
+}
+// legs: bay + white socks with ragged tops
+function sockColorFn(sockTop, seed) {
+  return (s, ang, sa, ca, out) => {
+    defaultCoatColor(s, ang, sa, ca, out);
+    out.multiplyScalar(0.99);
+    const edge = sockTop + 0.02 * Math.sin(ang * 2 + seed) + 0.012 * Math.sin(ang * 5 + seed * 1.7);
+    const m = smooth(edge, edge + 0.03, s.a);
+    if (m > 0) out.lerp(WHITE_MARK, m * 0.97);
+  };
+}
+// pasterns: white fading up to bay
+function pasternColor(s, ang, sa, ca, out) {
+  out.copy(WHITE_MARK);
+  const m = smooth(0.03, 0.005, s.a);
+  if (m > 0) out.lerp(COAT_HEAD, m * 0.9);
+}
+// hair strands: dark roots, warm tips
+function hairColorFn(L) {
+  return (s, ang, sa, ca, out) => {
+    out.copy(HAIR_ROOT).lerp(HAIR_TIP, clamp(s.a / L, 0, 1) * 0.9);
+  };
+}
+
+// ---------------- materials --------------------------------------
+const coatMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, vertexColors: true,
+  map: coatTex,
+  bumpMap: noiseTex, bumpScale: 0.55,
+  roughness: 0.7, roughnessMap: noiseTex,
+  metalness: 0,
+  sheen: 0.35, sheenColor: 0xc98d5f, sheenRoughness: 0.6,
+  envMapIntensity: 0.5
+});
+const hairMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, vertexColors: true,
+  roughness: 0.46,
+  sheen: 0.6, sheenColor: 0x6b503a, sheenRoughness: 0.45,
+  envMapIntensity: 0.55
+});
+const headSkinMat = new THREE.MeshStandardMaterial({ color: 0x7c4c2c, roughness: 0.62, envMapIntensity: 0.5 });
+const muzzleSkinMat = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.5, envMapIntensity: 0.5 });
+const hoofMat = new THREE.MeshPhysicalMaterial({
+  color: 0xc9bda8, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.4, envMapIntensity: 0.6
+});
+const eyeMat = new THREE.MeshPhysicalMaterial({
+  color: 0x1a0e07, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.4
+});
+const chestnutMat = new THREE.MeshStandardMaterial({ color: 0x503020, roughness: 0.72, envMapIntensity: 0.4 });
+
+// ---------------- anatomy tables (metres, world-aligned) ---------
+// Body: a = head-to-tail station, top/bot = dorsal/ventral lines, w = width.
+const BODY_KEYS = [
+  { a: -1.16, top: 1.30, bot: 1.22, w: 0.14 },   // rear point
+  { a: -1.08, top: 1.36, bot: 1.16, w: 0.19 },
+  { a: -0.96, top: 1.45, bot: 1.09, w: 0.255 },
+  { a: -0.80, top: 1.53, bot: 1.00, w: 0.31 },   // buttock
+  { a: -0.60, top: 1.565, bot: 0.945, w: 0.36 }, // croup / flank
+  { a: -0.38, top: 1.545, bot: 0.83, w: 0.375 }, // loin
+  { a: -0.14, top: 1.52, bot: 0.72, w: 0.375 },  // back dip / deep girth
+  { a: 0.10, top: 1.545, bot: 0.72, w: 0.37 },
+  { a: 0.34, top: 1.62, bot: 0.74, w: 0.36 },    // withers (peak 1.62)
+  { a: 0.50, top: 1.575, bot: 0.83, w: 0.35 },
+  { a: 0.62, top: 1.50, bot: 0.915, w: 0.31 },
+  { a: 0.72, top: 1.40, bot: 1.01, w: 0.26 },   // point of shoulder
+  { a: 0.80, top: 1.26, bot: 1.10, w: 0.17 },
+  { a: 0.85, top: 1.18, bot: 1.13, w: 0.08 }     // chest cap
+];
+// Neck: local X from chest to poll; crest is fat, throat tight.
+const NECK_KEYS = [
+  { a: -0.03, top: 0.002, bot: -0.004, w: 0.05 },
+  { a: 0.00, top: 0.095, bot: -0.185, w: 0.30 },
+  { a: 0.10, top: 0.125, bot: -0.20, w: 0.29 },
+  { a: 0.24, top: 0.15, bot: -0.19, w: 0.25 },
+  { a: 0.40, top: 0.145, bot: -0.165, w: 0.215 },
+  { a: 0.55, top: 0.125, bot: -0.135, w: 0.17 },
+  { a: 0.66, top: 0.105, bot: -0.11, w: 0.14 },
+  { a: 0.76, top: 0.085, bot: -0.088, w: 0.12 },
+  { a: 0.82, top: 0.06, bot: -0.062, w: 0.09 }
+];
+const neckTopAt = (a) => evalKeys(NECK_KEYS, a).top;
+// Head: local X from poll to muzzle; wide jowls, tapering nose.
+const HEAD_KEYS = [
+  { a: -0.02, top: 0.008, bot: -0.006, w: 0.035 },
+  { a: 0.00, top: 0.045, bot: -0.035, w: 0.115 }, // poll
+  { a: 0.05, top: 0.075, bot: -0.07, w: 0.165 },   // forehead / eyes
+  { a: 0.14, top: 0.08, bot: -0.115, w: 0.225 },   // orbital widening
+  { a: 0.24, top: 0.075, bot: -0.13, w: 0.24 },    // jowl (widest)
+  { a: 0.32, top: 0.068, bot: -0.112, w: 0.215 },
+  { a: 0.40, top: 0.062, bot: -0.09, w: 0.175 },   // nasal taper
+  { a: 0.47, top: 0.055, bot: -0.072, w: 0.135 },
+  { a: 0.525, top: 0.048, bot: -0.058, w: 0.105 }, // muzzle
+  { a: 0.565, top: 0.03, bot: -0.038, w: 0.06 },   // lips
+  { a: 0.585, top: 0.004, bot: -0.006, w: 0.012 }  // nose tip
+];
+// Forelimb: local X runs DOWN from the elbow. top = forward(+X world).
+const FRONT_LEG_KEYS = [
+  { a: -0.255, w: 0.040, top: 0.020, bot: -0.020 }, // cap (buried in shoulder)
+  { a: -0.25, w: 0.150, top: 0.075, bot: -0.075 },
+  { a: -0.18, w: 0.165, top: 0.080, bot: -0.080 }, // shoulder mass
+  { a: -0.10, w: 0.155, top: 0.070, bot: -0.080 },  // upper arm
+  { a: 0.00, w: 0.155, top: 0.055, bot: -0.062 },  // elbow
+  { a: 0.06, w: 0.130, top: 0.048, bot: -0.055 },
+  { a: 0.16, w: 0.108, top: 0.042, bot: -0.052 },  // forearm bulge
+  { a: 0.27, w: 0.078, top: 0.038, bot: -0.045 },
+  { a: 0.305, w: 0.088, top: 0.050, bot: -0.050 },  // knee knob
+  { a: 0.345, w: 0.062, top: 0.032, bot: -0.034 },
+  { a: 0.50, w: 0.057, top: 0.029, bot: -0.031 },   // cannon
+  { a: 0.60, w: 0.056, top: 0.028, bot: -0.030 },
+  { a: 0.645, w: 0.068, top: 0.026, bot: -0.035 },  // fetlock
+  { a: 0.675, w: 0.055, top: 0.024, bot: -0.028 }
+];
+// Gaskin (thigh): local X down-back from the stifle.
+const GASKIN_KEYS = [
+  { a: -0.155, w: 0.05, top: 0.02, bot: -0.02 },
+  { a: -0.15, w: 0.20, top: 0.10, bot: -0.10 },
+  { a: -0.06, w: 0.19, top: 0.095, bot: -0.10 },
+  { a: 0.00, w: 0.16, top: 0.06, bot: -0.075 },     // stifle
+  { a: 0.12, w: 0.135, top: 0.03, bot: -0.045 },
+  { a: 0.25, w: 0.105, top: 0.02, bot: -0.035 },
+  { a: 0.40, w: 0.082, top: 0.012, bot: -0.026 },
+  { a: 0.52, w: 0.066, top: 0.006, bot: -0.02 },
+  { a: 0.575, w: 0.062, top: 0.006, bot: -0.024 }   // into hock
+];
+// Hind cannon: local X down-forward from the hock.
+const HIND_CANNON_KEYS = [
+  { a: -0.015, w: 0.035, top: 0.01, bot: -0.01 },
+  { a: 0.00, w: 0.096, top: 0.02, bot: -0.05 },     // hock (rear point)
+  { a: 0.055, w: 0.068, top: 0.012, bot: -0.036 },
+  { a: 0.16, w: 0.058, top: 0.009, bot: -0.03 },
+  { a: 0.30, w: 0.057, top: 0.008, bot: -0.029 },
+  { a: 0.345, w: 0.065, top: 0.007, bot: -0.033 },   // fetlock
+  { a: 0.375, w: 0.054, top: 0.006, bot: -0.027 }
+];
+// Pastern (foot-local, X down along the tilted axis).
+const PASTERN_KEYS = [
+  { a: -0.01, w: 0.03, top: 0.014, bot: -0.016 },
+  { a: 0.00, w: 0.058, top: 0.026, bot: -0.032 },   // matches fetlock joint
+  { a: 0.045, w: 0.062, top: 0.03, bot: -0.036 },
+  { a: 0.088, w: 0.066, top: 0.033, bot: -0.038 }   // coronet
+];
+// Tail dock (local X down-back from the croup).
+const DOCK_KEYS = [
+  { a: -0.015, w: 0.05, top: 0.018, bot: -0.018 },
+  { a: 0.00, w: 0.105, top: 0.04, bot: -0.04 },
+  { a: 0.10, w: 0.085, top: 0.033, bot: -0.033 },
+  { a: 0.20, w: 0.062, top: 0.024, bot: -0.024 },
+  { a: 0.26, w: 0.048, top: 0.018, bot: -0.018 }
+];
+// Tail hair mass.
+const TAIL_CORE_KEYS = [
+  { a: 0.00, top: 0.050, bot: -0.062, w: 0.125 },
+  { a: 0.18, top: 0.044, bot: -0.070, w: 0.115 },
+  { a: 0.40, top: 0.032, bot: -0.088, w: 0.100 },
+  { a: 0.62, top: 0.018, bot: -0.108, w: 0.085 },
+  { a: 0.82, top: 0.006, bot: -0.125, w: 0.060 },
+  { a: 0.95, top: -0.002, bot: -0.138, w: 0.035 }
+];
+// Ear (local X outward along the ear).
+const EAR_KEYS = [
+  { a: -0.01, w: 0.010, top: 0.004, bot: -0.004, cz: 0.000 },
+  { a: 0.00, w: 0.062, top: 0.026, bot: -0.026, cz: 0.000 },
+  { a: 0.05, w: 0.056, top: 0.024, bot: -0.026, cz: 0.003 },
+  { a: 0.09, w: 0.038, top: 0.016, bot: -0.018, cz: 0.010 },
+  { a: 0.125, w: 0.018, top: 0.008, bot: -0.008, cz: 0.020 },
+  { a: 0.148, w: 0.004, top: 0.002, bot: -0.002, cz: 0.032 }
+];
+// Hoof wall sections (hoof-local: +X down, +Y forward; oval with toe).
+const HOOF_SECTIONS = [
+  { a: 0.000, rx: 0.036, ry: 0.042, c: -0.002, cz: 0 },  // coronet rim
+  { a: 0.008, rx: 0.046, ry: 0.054, c:  0.000, cz: 0 },
+  { a: 0.024, rx: 0.052, ry: 0.062, c:  0.004, cz: 0 },  // widest flare
+  { a: 0.048, rx: 0.049, ry: 0.058, c:  0.005, cz: 0 },
+  { a: 0.066, rx: 0.044, ry: 0.052, c:  0.005, cz: 0 },
+  { a: 0.072, rx: 0.040, ry: 0.048, c:  0.006, cz: 0 },  // sole edge
+  { a: 0.074, rx: 0.004, ry: 0.005, c:  0.006, cz: 0 }    // converge under the sole
+];
+
+const horse = new THREE.Group();
+scene.add(horse);
+
+function addMesh(parent, geo, mat, cast = true, receive = true) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = cast;
+  m.receiveShadow = receive;
+  parent.add(m);
+  return m;
+}
+
+// ---------------- body --------------------------------------------
+const bodyGroup = new THREE.Group();
+bodyGroup.position.set(-0.19, 1.15, 0);
+horse.add(bodyGroup);
+{
+  const secs = sectionsFromKeys(BODY_KEYS, 46).map(s => ({
+    a: s.a + 0.19, c: s.c - 1.15, rx: s.rx, ry: s.ry, cz: 0
+  }));
+  addMesh(bodyGroup, loft(secs, 40, { colorFn: bodyColor, uvDensity: 1.5, squareness: 2.5 }), coatMat);
+}
+
+// ---------------- neck ---------------------------------------------
+const NECK_TILT = 0.785;
+const neckGroup = new THREE.Group();
+neckGroup.position.set(0.38, 1.42, 0);
+neckGroup.rotation.z = NECK_TILT;
+horse.add(neckGroup);
+{
+  const secs = sectionsFromKeys(NECK_KEYS, 30);
+  addMesh(neckGroup, loft(secs, 28, { colorFn: defaultCoatColor, uvDensity: 1.8, squareness: 2.1 }), coatMat);
+}
+
+// mane: a hair ribbon along the crest + strands falling left (+Z)
+{
+  const ribbonKeys = [];
+  for (let i = 0; i <= 12; i++) {
+    const a = lerp(0.02, 0.79, i / 12);
+    const t = neckTopAt(a);
+    ribbonKeys.push({ a, top: t + 0.016, bot: t - 0.011, w: 0.052 });
+  }
+  addMesh(neckGroup,
+    loft(sectionsFromKeys(ribbonKeys, 26), 10, {
+      colorFn: (s, ang, sa, ca, out) => {
+        out.copy(HAIR_ROOT).lerp(HAIR_TIP, clamp((s.a - 0.02) / 0.77, 0, 1) * 0.8);
+      },
+      uvDensity: 3
+    }), hairMat);
+
+  const dir = new THREE.Vector3();
+  for (let i = 0; i < 26; i++) {
+    const a0 = 0.08 + i * 0.0265 + rand() * 0.012;
+    const t = neckTopAt(a0);
+    // neck-local fall direction: near world-vertical, tips sweeping
+    // slightly back onto the shoulder toward the withers end
+    const back = -(0.55 + 0.35 * (1 - a0 / 0.78));
+    const dirv = dir.set(back, -(0.72 + rand() * 0.1), 0.28 + rand() * 0.22).normalize();
+    const L = 0.16 + 0.28 * (0.78 - a0) / 0.7 + rand() * 0.05;
+    const g = new THREE.Group();
+    g.position.set(a0, t + 0.004, 0.008 + rand() * 0.014);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dirv);
+    neckGroup.add(g);
+    addMesh(g, loft(strandSections(L, 0.016, 0.006 + rand() * 0.01, rand() * 6.3), 6, {
+      colorFn: hairColorFn(L), uvDensity: 4, squareness: 2
+    }), hairMat, true, false);
+  }
+}
+// strand generator: tapered wavy hair ribbon along local +X
+function strandSections(L, w0, amp, phase) {
+  const secs = [], n = 9;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const taper = Math.pow(1 - t, 0.85);
+    secs.push({
+      a: t * L, c: 0,
+      ry: (w0 * 0.42 * taper + 0.0006),
+      rx: (w0 * taper + 0.0012),
+      cz: Math.sin(t * 6.3 + phase) * amp * t
+    });
+  }
+  return secs;
+}
+
+// ---------------- head ---------------------------------------------
+const HEAD_TILT_LOCAL = -1.745; // -55 world on top of the 45 neck
+const headGroup = new THREE.Group();
+headGroup.position.set(0.77, 0, 0);
+headGroup.rotation.z = HEAD_TILT_LOCAL;
+neckGroup.add(headGroup);
+{
+  addMesh(headGroup, loft(sectionsFromKeys(HEAD_KEYS, 44), 48, {
+    colorFn: headColor, uvDensity: 2.4, squareness: 2.2
+  }), coatMat);
+
+  // jowl (jaw muscle) bulges, half-buried
+  for (const s of [1, -1]) {
+    const j = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), headSkinMat);
+    j.position.set(0.17, -0.04, 0.088 * s);
+    j.scale.set(1.05, 1.35, 0.55);
+    j.rotation.y = 0.35 * s;
+    j.castShadow = j.receiveShadow = true;
+    headGroup.add(j);
+  }
+
+  // eyes: dark, glossy, env-reflective
+  const eyelids = [];
+  for (const s of [1, -1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0235, 20, 14), eyeMat);
+    eye.position.set(0.055, 0.03, 0.0745 * s);
+    eye.castShadow = true;
+    headGroup.add(eye);
+
+    // eyelid: a spherical cap that swivels down over the cornea to blink
+    const pivot = new THREE.Group();
+    pivot.position.copy(eye.position);
+    const upDir = new THREE.Vector3(-0.22, 0.86, 0.46 * s).normalize();
+    const fwd = new THREE.Vector3(1, -0.35, 0.12 * s).normalize();
+    const side = new THREE.Vector3().crossVectors(fwd, upDir).normalize();
+    const fwd2 = new THREE.Vector3().crossVectors(upDir, side).normalize();
+    pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fwd2, upDir, side));
+    headGroup.add(pivot);
+    const lid = new THREE.Mesh(
+      new THREE.SphereGeometry(0.027, 20, 12, 0, Math.PI * 2, 0, 1.25),
+      headSkinMat
+    );
+    lid.castShadow = false; lid.receiveShadow = false;
+    pivot.add(lid);
+    eyelids.push(lid);
+  }
+
+  // ears: lofted, curved, on animated pivots.
+  // Their direction is authored in WORLD space (up, slightly forward/out)
+  // and converted into the head's local frame — authoring it in head-local
+  // coordinates would sweep them over the forehead instead of standing up.
+  const earPivots = [];
+  const headWorldQ = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 0, 1), NECK_TILT + HEAD_TILT_LOCAL);
+  for (const s of [1, -1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0.008, 0.036, 0.054 * s);
+    const dirWorld = new THREE.Vector3(0.22 + rand() * 0.08, 0.94, 0.22 * s).normalize();
+    const dirLocal = dirWorld.clone().applyQuaternion(headWorldQ.clone().invert());
+    pivot.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dirLocal);
+    headGroup.add(pivot);
+    const swing = new THREE.Group();
+    pivot.add(swing);
+    addMesh(swing, loft(sectionsFromKeys(EAR_KEYS, 12), 10, {
+      colorFn: (sec, ang, sa, ca, out) => {
+        out.copy(COAT_HEAD).multiplyScalar(0.96 - 0.06 * clamp(sec.a / 0.148, 0, 1));
+      },
+      uvDensity: 3
+    }), coatMat);
+    earPivots.push(swing);
+  }
+
+  // forelock strands over the brow
+  {
+    const dir = new THREE.Vector3();
+    for (let i = 0; i < 6; i++) {
+      // head-local: drape down the forehead (mostly +X, the face direction)
+      const dirv = dir.set(0.85 + rand() * 0.15, -(0.3 + rand() * 0.2), (rand() - 0.5) * 0.3).normalize();
+      const L = 0.15 + rand() * 0.06;
+      const g = new THREE.Group();
+      g.position.set(0.012 + rand() * 0.014, 0.048, (rand() - 0.5) * 0.026);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dirv);
+      headGroup.add(g);
+      addMesh(g, loft(strandSections(L, 0.014, 0.004 + rand() * 0.006, rand() * 6.3), 6, {
+        colorFn: hairColorFn(L), uvDensity: 4, squareness: 2
+      }), hairMat, true, false);
+    }
+  }
+
+  // nostrils: dark moist disks with a flared rim, on animated groups
+  const nostrils = [];
+  for (const s of [1, -1]) {
+    const grp = new THREE.Group();
+    grp.position.set(0.505, -0.002, 0.055 * s);
+    // orient the disk outward in head-local space (lookAt would need world coords)
+    const n = new THREE.Vector3(0.55, -0.25, 0.79 * s).normalize();
+    grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    headGroup.add(grp);
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(0.019, 24), new THREE.MeshStandardMaterial({
+      color: 0x150d08, roughness: 0.25, envMapIntensity: 0.8
+    }));
+    disk.scale.set(1.25, 1.0, 1);
+    grp.add(disk);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0035, 10, 22), muzzleSkinMat);
+    rim.scale.set(1.25, 1.05, 1);
+    grp.add(rim);
+    nostrils.push(grp);
+  }
+
+  // muzzle tip: lower lip, chin, mouth line
+  {
+    const chin = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10), muzzleSkinMat);
+    chin.position.set(0.558, -0.026, 0);
+    chin.scale.set(1.25, 0.85, 1.0);
+    chin.castShadow = chin.receiveShadow = true;
+    headGroup.add(chin);
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0022, 6, 22), new THREE.MeshStandardMaterial({
+      color: 0x1a120c, roughness: 0.6
+    }));
+    mouth.position.set(0.552, -0.014, 0);
+    mouth.rotation.y = Math.PI / 2;
+    mouth.scale.set(1, 0.8, 1);
+    headGroup.add(mouth);
+  }
+  headGroup.userData.eyelids = eyelids;
+  headGroup.userData.ears = earPivots;
+  headGroup.userData.nostrils = nostrils;
+}
+
+// ---------------- legs ---------------------------------------------
+// pasternTilt: lean from the *lower leg* frame; lowerTilt: how far the
+// lower leg itself is off vertical; drop: nudge along the hoof axis so
+// the sole kisses the ground plane exactly.
+function buildFoot(pasternTilt, lowerTilt, drop) {
+  // group at the fetlock; pastern runs along the tilted local +X (down)
+  const foot = new THREE.Group();
+  foot.rotation.z = pasternTilt;
+  addMesh(foot, loft(sectionsFromKeys(PASTERN_KEYS, 10), 12, {
+    colorFn: pasternColor, uvDensity: 3, squareness: 2.2
+  }), coatMat);
+  // hoof, counter-rotated so the sole sits flat on the ground
+  const hoofGroup = new THREE.Group();
+  hoofGroup.position.set(0.088, 0, 0);
+  hoofGroup.rotation.z = -(pasternTilt + lowerTilt);
+  foot.add(hoofGroup);
+  const hoofMesh = new THREE.Mesh(
+    loft(HOOF_SECTIONS, 24, { uvDensity: 4, squareness: 2.4 }),
+    hoofMat
+  );
+  hoofMesh.position.set(drop, 0, 0);
+  hoofMesh.castShadow = hoofMesh.receiveShadow = true;
+  hoofGroup.add(hoofMesh);
+  return foot;
+}
+
+function buildFrontLeg(side, sockTop) {
+  const root = new THREE.Group();
+  root.position.set(0.47, 0.80, 0.15 * side);
+  root.rotation.set(0, -0.055 * side, -Math.PI / 2); // local +X -> down, toes slightly out
+  horse.add(root);
+  addMesh(root, loft(sectionsFromKeys(FRONT_LEG_KEYS, 18), 16, {
+    colorFn: sockColorFn(sockTop, side * 7.3), uvDensity: 3, squareness: 2.3
+  }), coatMat);
+  // pastern leans 24deg; lower leg is vertical; sink 1.6mm so the sole contacts
+  const foot = buildFoot(0.42, 0, 0.0016);
+  foot.position.set(0.645, 0, 0);
+  root.add(foot);
+  // chestnut (vestigial horny bump) on the inner face above the knee
+  const ch = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), chestnutMat);
+  ch.position.set(0.19, 0, -0.055 * side);
+  ch.scale.set(0.5, 1.1, 1.25);
+  ch.rotation.z = 0.25;
+  ch.castShadow = ch.receiveShadow = true;
+  root.add(ch);
+  return root;
+}
+
+function buildHindLeg(side) {
+  // gaskin from the stifle, angled down-back (30deg past vertical)
+  const upper = new THREE.Group();
+  upper.position.set(-0.62, 0.98, 0.165 * side);
+  upper.rotation.set(0, -0.04 * side, -Math.PI / 2 - 0.528);
+  horse.add(upper);
+  addMesh(upper, loft(sectionsFromKeys(GASKIN_KEYS, 16), 14, {
+    colorFn: defaultCoatColor, uvDensity: 3, squareness: 2.3
+  }), coatMat);
+  // cannon from the hock, angled down-forward (11deg off vertical)
+  const lower = new THREE.Group();
+  lower.position.set(-0.90, 0.50, 0.17 * side);
+  lower.rotation.set(0, -0.03 * side, -Math.PI / 2 + 0.197);
+  horse.add(lower);
+  addMesh(lower, loft(sectionsFromKeys(HIND_CANNON_KEYS, 15), 13, {
+    colorFn: sockColorFn(0.16, side * 4.1), uvDensity: 3, squareness: 2.3
+  }), coatMat);
+  // point of hock (calcaneus)
+  const spur = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), coatMat.clone());
+  spur.material.vertexColors = false;
+  spur.material.color = COAT_HEAD;
+  spur.position.set(0.005, -0.05, 0);
+  spur.scale.set(1.5, 2.4, 1);
+  spur.castShadow = spur.receiveShadow = true;
+  lower.add(spur);
+  // pastern leans to 23deg off world-vertical (lower leg is 11deg off);
+  // lift 4mm so the sole contacts the ground
+  const foot = buildFoot(0.204, 0.197, -0.004);
+  foot.position.set(0.357, 0, 0);
+  lower.add(foot);
+  // chestnut above the hock, inner face
+  const ch = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), chestnutMat);
+  ch.position.set(0.02, 0, -0.062 * side);
+  ch.scale.set(0.5, 1.1, 1.2);
+  ch.castShadow = ch.receiveShadow = true;
+  lower.add(ch);
+  return { upper, lower };
+}
+
+buildFrontLeg(1, 0.50);   // left fore
+buildFrontLeg(-1, 0.50);  // right fore
+buildHindLeg(1);
+buildHindLeg(-1);
+
+// ---------------- tail --------------------------------------------
+const TAIL_TILT = -2.618;
+const tailGroup = new THREE.Group();
+tailGroup.position.set(-1.06, 1.44, 0);
+tailGroup.rotation.z = TAIL_TILT;
+horse.add(tailGroup);
+{
+  addMesh(tailGroup, loft(sectionsFromKeys(DOCK_KEYS, 12), 14, {
+    colorFn: defaultCoatColor, uvDensity: 3, squareness: 2.2
+  }), coatMat);
+
+  const hairCore = new THREE.Group();
+  hairCore.position.set(0.26, 0, 0);
+  hairCore.rotation.z = 0.93;
+  tailGroup.add(hairCore);
+  addMesh(hairCore, loft(sectionsFromKeys(TAIL_CORE_KEYS, 22), 14, {
+    colorFn: hairColorFn(0.95), uvDensity: 3, squareness: 2
+  }), hairMat);
+
+  const dir = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+  for (let i = 0; i < 22; i++) {
+    const dirv = dir.set(1, (rand() - 0.5) * 0.4, (rand() - 0.5) * 0.55).normalize();
+    const L = 0.72 + rand() * 0.34;
+    const g = new THREE.Group();
+    g.position.set((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.04, (rand() - 0.5) * 0.05);
+    g.quaternion.setFromUnitVectors(X, dirv);
+    g.rotateX(rand() * Math.PI);
+    hairCore.add(g);
+    addMesh(g, loft(strandSections(L, 0.014 + rand() * 0.008, 0.008 + rand() * 0.012, rand() * 6.3), 6, {
+      colorFn: hairColorFn(L), uvDensity: 4, squareness: 2
+    }), hairMat, true, false);
+  }
+}
+
+/* ================================================================
+   ANIMATION — a living, breathing animal
+   ================================================================ */
+const clock = new THREE.Clock();
+let t = 0;
+
+// damped burst helper for tail swishes / ear flicks
+function makeBurst(intervalMin, intervalMax, freq, amp) {
+  const st = { next: 0, t0: -10 };
+  return function (time) {
+    if (time > st.next) { st.t0 = time; st.next = time + intervalMin + rand() * (intervalMax - intervalMin); }
+    const e = time - st.t0;
+    if (e > 3) return 0;
+    const env = Math.sin(Math.min(e / 3, 1) * Math.PI) * Math.exp(-e * 1.6);
+    return env * Math.sin(e * freq) * amp;
+  };
+}
+const tailBurst = makeBurst(5, 12, 13, 0.55);
+const earBurstL = makeBurst(4, 10, 24, 0.4);
+const earBurstR = makeBurst(5, 11, 21, 0.4);
+const earSeed = [rand() * 6.3, rand() * 6.3, rand() * 6.3, rand() * 6.3];
+
+// blink state
+let nextBlink = 1.5, blinkT0 = -10;
+const OPEN_LID = -0.42, CLOSED_LID = 1.12;
+
+// head look-at smoothing
+let yawCur = 0;
+
+const eyelids = headGroup.userData.eyelids;
+const ears = headGroup.userData.ears;
+const nostrils = headGroup.userData.nostrils;
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  t += dt;
+  uWind.value = t;
+
+  // breathing (about 11 breaths/min)
+  const bp = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 5.4);
+  bodyGroup.scale.set(1 + 0.0025 * bp, 1 + 0.005 * bp, 1 + 0.013 * bp);
+  for (const n of nostrils) n.scale.setScalar(1 + 0.05 * bp);
+
+  // tail sway + fly-swatting bursts
+  const swish = tailBurst(t);
+  tailGroup.rotation.y = 0.09 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 0.37 + 1.7) + swish;
+  // lift/lower about the local Z (rotation about its own axis would be invisible)
+  tailGroup.rotation.z = TAIL_TILT + 0.05 * Math.sin(t * 0.23) + 0.02 * Math.sin(t * 0.61);
+
+  // ears: slow independent noise + occasional quick flicks
+  ears[0].rotation.z = 0.06 * Math.sin(t * 0.87 + earSeed[0]) + earBurstL(t);
+  ears[1].rotation.z = 0.06 * Math.sin(t * 0.74 + earSeed[1]) + earBurstR(t);
+  ears[0].rotation.y = 0.05 * Math.sin(t * 0.63 + earSeed[2]);
+  ears[1].rotation.y = 0.05 * Math.sin(t * 0.51 + earSeed[3]);
+
+  // the horse glances toward the camera (stops feeling like a statue)
+  const yawTarget = clamp(-controls.getAzimuthalAngle() * 0.45, -0.55, 0.55);
+  yawCur = lerp(yawCur, yawTarget, 1 - Math.exp(-dt * 1.6));
+
+  neckGroup.rotation.y = yawCur * 0.6 + 0.03 * Math.sin(t * 0.311);
+  neckGroup.rotation.z = NECK_TILT + 0.012 * Math.sin(t * 0.53 + 2) + 0.007 * Math.sin(t * 0.19);
+  headGroup.rotation.y = yawCur * 0.4 + 0.02 * Math.sin(t * 0.43 + 1);
+  headGroup.rotation.z = HEAD_TILT_LOCAL + 0.02 * Math.sin(t * 0.62 + 0.5)
+                        + 0.01 * Math.sin(t * 0.17) + 0.008 * Math.sin(t * Math.PI * 2 / 5.4);
+
+  // blinking
+  if (t > nextBlink) { blinkT0 = t; nextBlink = t + 2.6 + rand() * 4.5; }
+  const bt = t - blinkT0;
+  let bl = 0;
+  if (bt < 0.13) bl = bt / 0.13;
+  else if (bt < 0.19) bl = 1;
+  else if (bt < 0.37) bl = 1 - (bt - 0.19) / 0.18;
+  bl = bl * bl * (3 - 2 * bl);
+  for (const lid of eyelids) lid.rotation.x = lerp(OPEN_LID, CLOSED_LID, bl);
+
+  // drifting clouds
+  for (let i = 0; i < clouds.length; i++) {
+    const c = clouds[i];
+    c.position.x += dt * (0.25 + i * 0.03);
+    if (c.position.x > 300) c.position.x = -300;
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+
+  if (!window.__horseBootOK) {
+    window.__horseBootOK = true;
+    overlay.classList.add('hidden');
+    document.body.classList.add('ready');
+  }
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+tick();
+} catch (err) {
+  window.__horseFail(err && err.message ? err.message : String(err));
+  throw err;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,953 @@
+[0m
+> build · deepseek/deepseek-v4.1-flash
+I'll build this as a single self-contained `index.html` with a procedurally modelled horse (lofted body/neck/head, tapered legs with animated joints, procedural fur, mane, tail, PBR lighting), then verify it renders correctly.
+[0m← [0mWrite index.html
+Created file successfully: index.html
+> build · deepseek/deepseek-v4.1-flash
+Now let me verify the file: syntax-check the module script and see if a headless browser is available to actually render it.
+[0m$ [0mcommand -v node chromium chromium-browser google-chrome google-chrome-stable 2>/dev/null; echo "---"; node --version 2>/dev/null
+/usr/bin/google-chrome
+/usr/bin/google-chrome-stable
+---
+> build · deepseek/deepseek-v4.1-flash
+No node, but Chrome is available — even better for a real render test. Let me check CDN reachability and take a screenshot.
+[0m$ [0mcurl -sI --max-time 15 https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js | head -n 5
+HTTP/2 200 
+access-control-allow-origin: *
+access-control-expose-headers: *
+timing-allow-origin: *
+cache-control: public, max-age=31536000, s-maxage=31536000, immutable
+> build · deepseek/deepseek-v4.1-flash
+Network is fine. Now render the page in headless Chrome (with software WebGL) and capture any console errors:
+[0m$ [0mmkdir -p /tmp/opencode && google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --enable-logging=stderr --screenshot=/tmp/opencode/horse.png "file:///home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" 2>&1 | grep -Ei "error|uncaught|exception|warning|fail" | grep -vi "gpu\|angle\|vulkan\|swiftshader\|dbus\|libva\|bluez\|crashpad" | head -n 30; ls -la /tmp/opencode/horse.png
+[36670:36723:1202/200620.037568:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[36670:36723:1202/200620.037645:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[36670:36716:1202/200620.112989:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from LoadReportingClientsAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_reporting_and_nel_store.cc:1419 to client_task_runner_.
+-rw-rw-r-- 1 aiman aiman 640652 Dec  2 20:06 /tmp/opencode/horse.png
+> build · deepseek/deepseek-v4.1-flash
+A screenshot was produced with no JS errors. Let me look at it:
+[0m→ [0mRead /tmp/opencode/horse.png 
+> build · deepseek/deepseek-v4.1-flash
+The model renders correctly, but I can see several realism issues to fix: the head is too massive/wide, the rear thighs are too thin, the mane is sparse spaghetti crossing the face, and the forelock drapes awkwardly. Let me refine those.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -412,17 +412,18 @@
+   // Barrel / croup / chest of the body (x is forward). Withers ~1.62 m tall.
+   const BODY = [
+     { x: -1.10, y: 1.315, rx: 0.19,  ry: 0.225 },
+     { x: -1.00, y: 1.335, rx: 0.26,  ry: 0.30  },
+-    { x: -0.82, y: 1.34,  rx: 0.30,  ry: 0.32  },
+-    { x: -0.58, y: 1.30,  rx: 0.305, ry: 0.355 },
+-    { x: -0.30, y: 1.245, rx: 0.29,  ry: 0.34  },
++    { x: -0.82, y: 1.34,  rx: 0.305, ry: 0.32  },
++    { x: -0.58, y: 1.30,  rx: 0.315, ry: 0.36  },
++    { x: -0.30, y: 1.245, rx: 0.295, ry: 0.34  },
+     { x:  0.00, y: 1.205, rx: 0.29,  ry: 0.35  },
+     { x:  0.30, y: 1.225, rx: 0.30,  ry: 0.355 },
+     { x:  0.52, y: 1.27,  rx: 0.30,  ry: 0.35  },
+-    { x:  0.62, y: 1.30,  rx: 0.26,  ry: 0.32  },
+-    { x:  0.69, y: 1.32,  rx: 0.17,  ry: 0.22  },
+-    { x:  0.72, y: 1.33,  rx: 0.05,  ry: 0.07  }
++    { x:  0.60, y: 1.295, rx: 0.285, ry: 0.34  },
++    { x:  0.68, y: 1.315, rx: 0.22,  ry: 0.28  },
++    { x:  0.72, y: 1.325, rx: 0.10,  ry: 0.14  },
++    { x:  0.735, y: 1.33, rx: 0.03,  ry: 0.05  }
+   ];
+   const body = new THREE.Mesh(makeLoftGeometry(BODY, 28, new THREE.Vector3(0, 1, 0), [6, 6]), coatMat);
+   body.castShadow = true;
+   body.receiveShadow = true;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -431,23 +431,24 @@
+ 
+   // Neck + head as one loft, pivoting at the base of the neck.
+   const O = new THREE.Vector3(0.70, 1.36, 0);
+   const NECK_W = [
+-    { x: 0.58,  y: 1.30,  rx: 0.225, ry: 0.30  },
+-    { x: 0.68,  y: 1.42,  rx: 0.185, ry: 0.26  },
+-    { x: 0.80,  y: 1.57,  rx: 0.152, ry: 0.22  },
+-    { x: 0.92,  y: 1.72,  rx: 0.13,  ry: 0.195 },
+-    { x: 1.03,  y: 1.855, rx: 0.112, ry: 0.175 },
+-    { x: 1.13,  y: 1.955, rx: 0.103, ry: 0.158 },
+-    { x: 1.20,  y: 1.985, rx: 0.10,  ry: 0.152 },
+-    { x: 1.31,  y: 1.945, rx: 0.112, ry: 0.155, color: [0.96, 0.94, 0.91] },
+-    { x: 1.385, y: 1.875, rx: 0.094, ry: 0.142, color: [0.94, 0.91, 0.87] },
+-    { x: 1.46,  y: 1.78,  rx: 0.083, ry: 0.128, color: [0.90, 0.86, 0.82] },
+-    { x: 1.535, y: 1.675, rx: 0.075, ry: 0.114, color: [0.85, 0.81, 0.77] },
+-    { x: 1.60,  y: 1.585, rx: 0.067, ry: 0.10,  color: [0.60, 0.56, 0.52] },
+-    { x: 1.65,  y: 1.525, rx: 0.06,  ry: 0.086, color: [0.45, 0.42, 0.38] },
+-    { x: 1.69,  y: 1.49,  rx: 0.046, ry: 0.062, color: [0.34, 0.31, 0.29] },
+-    { x: 1.715, y: 1.475, rx: 0.018, ry: 0.026, color: [0.34, 0.31, 0.29] }
++    { x: 0.54,  y: 1.33,  rx: 0.215, ry: 0.27  },
++    { x: 0.66,  y: 1.44,  rx: 0.18,  ry: 0.25  },
++    { x: 0.78,  y: 1.58,  rx: 0.148, ry: 0.215 },
++    { x: 0.90,  y: 1.72,  rx: 0.126, ry: 0.19  },
++    { x: 1.01,  y: 1.85,  rx: 0.108, ry: 0.17  },
++    { x: 1.11,  y: 1.95,  rx: 0.098, ry: 0.152 },
++    { x: 1.18,  y: 1.98,  rx: 0.094, ry: 0.146 },
++    { x: 1.29,  y: 1.94,  rx: 0.096, ry: 0.142, color: [0.96, 0.94, 0.91] },
++    { x: 1.37,  y: 1.865, rx: 0.084, ry: 0.13,  color: [0.94, 0.91, 0.87] },
++    { x: 1.45,  y: 1.77,  rx: 0.075, ry: 0.118, color: [0.90, 0.86, 0.82] },
++    { x: 1.53,  y: 1.67,  rx: 0.068, ry: 0.105, color: [0.85, 0.81, 0.77] },
++    { x: 1.60,  y: 1.58,  rx: 0.061, ry: 0.092, color: [0.60, 0.56, 0.52] },
++    { x: 1.655, y: 1.515, rx: 0.055, ry: 0.079, color: [0.45, 0.42, 0.38] },
++    { x: 1.70,  y: 1.482, rx: 0.042, ry: 0.058, color: [0.34, 0.31, 0.29] },
++    { x: 1.725, y: 1.468, rx: 0.016, ry: 0.024, color: [0.34, 0.31, 0.29] },
++    { x: 1.735, y: 1.462, rx: 0.007, ry: 0.011, color: [0.34, 0.31, 0.29] }
+   ];
+   const neckGroup = new THREE.Group();
+   neckGroup.position.copy(O);
+   horseRoot.add(neckGroup);
+
+> build · deepseek/deepseek-v4.1-flash
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -462,13 +462,13 @@
+ 
+   // Ears
+   function makeEar(sign) {
+     const g = new THREE.Group();
+-    g.position.copy(toLocal(new THREE.Vector3(1.19, 2.055, sign * 0.072)));
+-    g.rotation.z = 0.26;
+-    g.rotation.x = sign * 0.20;
+-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.17, 12), coatSolidMat);
+-    cone.position.y = 0.085;
++    g.position.copy(toLocal(new THREE.Vector3(1.17, 2.045, sign * 0.061)));
++    g.rotation.z = 0.24;
++    g.rotation.x = sign * 0.18;
++    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 12), coatSolidMat);
++    cone.position.y = 0.08;
+     cone.castShadow = true;
+     g.add(cone);
+     neckGroup.add(g);
+     return g;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -478,20 +478,20 @@
+ 
+   // Eyes, glints and nostrils
+   for (const sign of [-1, 1]) {
+     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 20, 16), eyeMat);
+-    eye.position.copy(toLocal(new THREE.Vector3(1.28, 1.945, sign * 0.098)));
++    eye.position.copy(toLocal(new THREE.Vector3(1.26, 1.94, sign * 0.085)));
+     eye.castShadow = true;
+     neckGroup.add(eye);
+ 
+     const dir = new THREE.Vector3(0.45, 0.5, sign * 0.74).normalize();
+     const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), glintMat);
+-    glint.position.copy(eye.position).addScaledVector(dir, 0.031);
++    glint.position.copy(eye.position).addScaledVector(dir, 0.029);
+     neckGroup.add(glint);
+ 
+     const nostril = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), nostrilMat);
+-    nostril.position.copy(toLocal(new THREE.Vector3(1.68, 1.5, sign * 0.05)));
+-    nostril.scale.set(0.013, 0.019, 0.011);
++    nostril.position.copy(toLocal(new THREE.Vector3(1.70, 1.49, sign * 0.042)));
++    nostril.scale.set(0.012, 0.017, 0.010);
+     neckGroup.add(nostril);
+   }
+ 
+   // -------------------------------------------------------- mane and forelock
+
+> build · deepseek/deepseek-v4.1-flash
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -504,39 +504,39 @@
+   neckGroup.add(maneGroup);
+ 
+   const crestCurve = new THREE.CatmullRomCurve3(
+     crestWorld.slice(1, 7).map(p => p.clone().sub(O)));
+-  for (let i = 0; i < 34; i++) {
+-    const t = 0.02 + 0.96 * (i / 33);
++  for (let i = 0; i < 44; i++) {
++    const t = 0.02 + 0.86 * (i / 43);
+     const base = crestCurve.getPoint(t);
+-    const L = rand(0.20, 0.36);
+-    const spread = 0.85 + Math.random() * 0.4;
++    const L = rand(0.16, 0.28);
++    const spread = rand(0.85, 1.15);
++    const jx = () => rand(-0.012, 0.012);
+     const pts = [
+       base.clone().add(new THREE.Vector3(rand(-0.008, 0.008), 0.004, rand(-0.008, 0.008))),
+-      base.clone().add(new THREE.Vector3(rand(-0.03, -0.005), -0.07, 0.05 * spread)),
+-      base.clone().add(new THREE.Vector3(rand(-0.04, -0.01), -L * 0.55, 0.11 * spread)),
+-      base.clone().add(new THREE.Vector3(rand(-0.05, 0.0), -L, 0.14 * spread + rand(-0.02, 0.02)))
++      base.clone().add(new THREE.Vector3(-0.02 + jx(), -0.05, 0.042 * spread)),
++      base.clone().add(new THREE.Vector3(-0.03 + jx(), -L * 0.55, 0.085 * spread)),
++      base.clone().add(new THREE.Vector3(-0.04 + jx(), -L, 0.105 * spread + rand(-0.015, 0.015)))
+     ];
+-    addStrand(maneGroup, pts, 0.0065, maneMat);
++    addStrand(maneGroup, pts, 0.006, maneMat);
+   }
+ 
+-  // Forelock: strands lying along the face from the poll down the forehead
++  // Forelock: strands hanging over the forehead between the ears
+   const headCrest = new THREE.CatmullRomCurve3(
+-    crestWorld.slice(6, 11).map(p => p.clone().sub(O)));
++    crestWorld.slice(6, 9).map(p => p.clone().sub(O)));
+   for (let i = 0; i < 8; i++) {
+-    const t0 = rand(0.0, 0.15);
+-    const dt = rand(0.12, 0.18);
+-    const pts = [];
+-    for (let k = 0; k < 3; k++) {
+-      const tt = Math.min(1, t0 + k * dt);
+-      const p = headCrest.getPoint(tt);
+-      const tan = headCrest.getTangent(tt);
+-      const n = new THREE.Vector3(-tan.y, tan.x, 0).normalize();
+-      pts.push(p.addScaledVector(n, 0.012 + Math.random() * 0.006)
+-        .add(new THREE.Vector3(0, 0, rand(-0.022, 0.022))));
+-    }
+-    pts.push(pts[2].clone().add(new THREE.Vector3(0.02, -rand(0.06, 0.12), rand(-0.02, 0.02))));
+-    addStrand(maneGroup, pts, 0.0058, maneMat);
++    const t = rand(0.0, 0.55);
++    const p = headCrest.getPoint(t);
++    const tan = headCrest.getTangent(t);
++    const n = new THREE.Vector3(-tan.y, tan.x, 0).normalize();
++    const z0 = rand(-0.032, 0.032);
++    const pts = [
++      p.clone().addScaledVector(n, 0.012).add(new THREE.Vector3(0, 0.004, z0)),
++      p.clone().addScaledVector(n, 0.03).add(new THREE.Vector3(0, -0.05, z0 + rand(-0.008, 0.008))),
++      p.clone().addScaledVector(n, 0.045).add(new THREE.Vector3(0, -0.11, z0 + rand(-0.008, 0.008))),
++      p.clone().addScaledVector(n, 0.05).add(new THREE.Vector3(0, -0.17 - rand(0, 0.06), z0 + rand(-0.008, 0.008)))
++    ];
++    addStrand(maneGroup, pts, 0.0055, maneMat);
+   }
+ 
+   // -------------------------------------------------------------------- tail
+   const TAIL_O = new THREE.Vector3(-1.0, 1.33, 0);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -555,18 +555,18 @@
+   dockMesh.castShadow = true;
+   tailGroup.add(dockMesh);
+ 
+   const dockCurve = new THREE.CatmullRomCurve3(dock.map(s => new THREE.Vector3(s.x, s.y, 0)));
+-  for (let i = 0; i < 42; i++) {
+-    const t = 0.22 + 0.78 * Math.random();
++  for (let i = 0; i < 52; i++) {
++    const t = 0.2 + 0.8 * Math.random();
+     const base = dockCurve.getPoint(t);
+-    const L = rand(0.28, 0.52);
++    const L = rand(0.30, 0.55);
+     const zs = rand(-1, 1);
+-    const p0 = base.clone().add(new THREE.Vector3(rand(-0.02, 0.02), 0.01, rand(-0.02, 0.02)));
+-    const p1 = p0.clone().add(new THREE.Vector3(rand(-0.01, 0.01), -0.38 * L, rand(-0.045, 0.045)));
+-    const p2 = p0.clone().add(new THREE.Vector3(-rand(0.0, 0.03), -0.8 * L, zs * 0.05 + rand(-0.02, 0.02)));
+-    const p3 = p0.clone().add(new THREE.Vector3(-rand(0.0, 0.05), -L, zs * 0.08 + rand(-0.03, 0.03)));
+-    addStrand(tailGroup, [p0, p1, p2, p3], 0.0075, maneMat);
++    const p0 = base.clone().add(new THREE.Vector3(rand(-0.015, 0.015), 0.01, rand(-0.015, 0.015)));
++    const p1 = p0.clone().add(new THREE.Vector3(rand(-0.008, 0.008), -0.38 * L, rand(-0.03, 0.03)));
++    const p2 = p0.clone().add(new THREE.Vector3(-rand(0.0, 0.02), -0.8 * L, zs * 0.06 + rand(-0.02, 0.02)));
++    const p3 = p0.clone().add(new THREE.Vector3(-rand(0.0, 0.04), -L, zs * 0.10 + rand(-0.03, 0.03)));
++    addStrand(tailGroup, [p0, p1, p2, p3], 0.008, maneMat);
+   }
+ 
+   // -------------------------------------------------------------------- legs
+   const pivotY = 1.303;
+
+> build · deepseek/deepseek-v4.1-flash
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -619,12 +619,12 @@
+     { x: 0.03,  y: -0.58, rx: 0.047, ry: 0.044 },
+     { x: 0.035, y: -0.67, rx: 0.051, ry: 0.048 }
+   ];
+   const REAR_UPPER = [
+-    { x: -0.02,  y: 0.14,  rx: 0.06,  ry: 0.05 },
+-    { x: -0.03,  y: 0.0,   rx: 0.15,  ry: 0.12 },
+-    { x: -0.06,  y: -0.18, rx: 0.155, ry: 0.118 },
+-    { x: -0.10,  y: -0.36, rx: 0.125, ry: 0.094 },
++    { x: -0.02,  y: 0.14,  rx: 0.07,  ry: 0.055 },
++    { x: -0.03,  y: 0.02,  rx: 0.17,  ry: 0.135 },
++    { x: -0.06,  y: -0.16, rx: 0.175, ry: 0.135 },
++    { x: -0.10,  y: -0.34, rx: 0.13,  ry: 0.10 },
+     { x: -0.14,  y: -0.50, rx: 0.09,  ry: 0.072 },
+     { x: -0.16,  y: -0.62, rx: 0.066, ry: 0.058 }
+   ];
+   const REAR_LOWER = [
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -708,11 +708,11 @@
+       + 0.018 * Math.sin(t * 0.77 + 2.0) + 0.05 * pulse(t * 0.47 + 2.2))
+       + w * 0.02 * Math.sin(p0 + 0.5);
+ 
+     // ears: idle swivel plus sharp twitches
+-    earL.rotation.x = -0.20 + 0.05 * Math.sin(t * 0.8 + 1.0) - 0.25 * pulse(t * 1.05 + 1.3);
+-    earR.rotation.x = 0.20 + 0.05 * Math.sin(t * 0.8 + 2.3) + 0.25 * pulse(t * 1.05 + 2.7);
+-    earL.rotation.z = earR.rotation.z = 0.26 + w * 0.12;
++    earL.rotation.x = -0.18 + 0.05 * Math.sin(t * 0.8 + 1.0) - 0.25 * pulse(t * 1.05 + 1.3);
++    earR.rotation.x = 0.18 + 0.05 * Math.sin(t * 0.8 + 2.3) + 0.25 * pulse(t * 1.05 + 2.7);
++    earL.rotation.z = earR.rotation.z = 0.24 + w * 0.12;
+ 
+     // tail swish
+     tailGroup.rotation.y = 0.10 * Math.sin(t * 1.02)
+       + (1 - w) * 0.05 * Math.sin(t * 0.23 + 1.1) + w * 0.13 * Math.sin(p0 + 0.7);
+
+> build · deepseek/deepseek-v4.1-flash
+Let me verify those last edits landed correctly and re-render:
+[0m✱ [0mGrep "earL.rotation|earR.rotation" [90min index.html · 3 matches[0m
+> build · deepseek/deepseek-v4.1-flash
+[0m$ [0mgoogle-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot=/tmp/opencode/horse2.png "file:///home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" 2>/dev/null; ls -la /tmp/opencode/horse2.png
+-rw-rw-r-- 1 aiman aiman 635715 Dec  2 20:06 /tmp/opencode/horse2.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/horse2.png 
+> build · deepseek/deepseek-v4.1-flash
+The second render looks suspiciously unchanged — let me verify the edits are actually in the file:
+[0m$ [0mgrep -n "rx: 0.096" index.html | head; grep -n "0.86 \* (i / 43)" index.html; grep -n "REAR_UPPER" -A 8 index.html | head -n 12; md5sum index.html
+442:    { x: 1.29,  y: 1.94,  rx: 0.096, ry: 0.142, color: [0.96, 0.94, 0.91] },
+509:    const t = 0.02 + 0.86 * (i / 43);
+622:  const REAR_UPPER = [
+623-    { x: -0.02,  y: 0.14,  rx: 0.07,  ry: 0.055 },
+624-    { x: -0.03,  y: 0.02,  rx: 0.17,  ry: 0.135 },
+625-    { x: -0.06,  y: -0.16, rx: 0.175, ry: 0.135 },
+626-    { x: -0.10,  y: -0.34, rx: 0.13,  ry: 0.10 },
+627-    { x: -0.14,  y: -0.50, rx: 0.09,  ry: 0.072 },
+628-    { x: -0.16,  y: -0.62, rx: 0.066, ry: 0.058 }
+629-  ];
+630-  const REAR_LOWER = [
+--
+648:    upper: REAR_UPPER, lower: REAR_LOWER });
+649-  createLeg({ pivot: new THREE.Vector3(-0.55, pivotY, 0.21), knee: new THREE.Vector3(-0.16, -0.62, 0),
+2745c432c3e20360d0049d972f400f5f  index.html
+> build · deepseek/deepseek-v4.1-flash
+Edits are in place. Let me pixel-diff the two renders and re-render with a clean profile to rule out caching:
+[0m$ [0mpython3 -c "
+from PIL import Image, ImageChops
+a = Image.open('/tmp/opencode/horse.png').convert('RGB')
+b = Image.open('/tmp/opencode/horse2.png').convert('RGB')
+diff = ImageChops.difference(a,b)
+print('bbox of differences:', diff.getbbox())
+" 2>&1 || echo "no PIL"
+bbox of differences: (0, 64, 1280, 800)
+> build · deepseek/deepseek-v4.1-flash
+The edits applied (images differ), but I need to evaluate from more angles. Let me render side and front views with temporary camera variants:
+[0m$ [0mcd /tmp/opencode
+for view in "side:0.3,1.5,5.4" "front34:4.4,1.7,1.9" "rear:-4.2,1.8,2.6"; do
+  name="${view%%:*}"; pos="${view##*:}"
+  sed "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set($pos);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > "/tmp/opencode/view-$name.html"
+  google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot="/tmp/opencode/view-$name.png" "file:///tmp/opencode/view-$name.html" 2>/dev/null
+done
+ls -la /tmp/opencode/view-*.png
+-rw-rw-r-- 1 aiman aiman 610099 Dec  2 20:07 /tmp/opencode/view-front34.png
+-rw-rw-r-- 1 aiman aiman 621684 Dec  2 20:07 /tmp/opencode/view-rear.png
+-rw-rw-r-- 1 aiman aiman 568672 Dec  2 20:07 /tmp/opencode/view-side.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/view-side.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/view-front34.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/view-rear.png 
+> build · deepseek/deepseek-v4.1-flash
+The side and front views read well; remaining fixes: thinner docked tail with fuller hair, slimmer/longer head, wider hip to blend thigh, bigger neck base. Let me apply these refinements:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -412,11 +412,11 @@
+   // Barrel / croup / chest of the body (x is forward). Withers ~1.62 m tall.
+   const BODY = [
+     { x: -1.10, y: 1.315, rx: 0.19,  ry: 0.225 },
+     { x: -1.00, y: 1.335, rx: 0.26,  ry: 0.30  },
+-    { x: -0.82, y: 1.34,  rx: 0.305, ry: 0.32  },
+-    { x: -0.58, y: 1.30,  rx: 0.315, ry: 0.36  },
+-    { x: -0.30, y: 1.245, rx: 0.295, ry: 0.34  },
++    { x: -0.82, y: 1.34,  rx: 0.315, ry: 0.32  },
++    { x: -0.58, y: 1.30,  rx: 0.33,  ry: 0.37  },
++    { x: -0.30, y: 1.245, rx: 0.31,  ry: 0.345 },
+     { x:  0.00, y: 1.205, rx: 0.29,  ry: 0.35  },
+     { x:  0.30, y: 1.225, rx: 0.30,  ry: 0.355 },
+     { x:  0.52, y: 1.27,  rx: 0.30,  ry: 0.35  },
+     { x:  0.60, y: 1.295, rx: 0.285, ry: 0.34  },
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -431,24 +431,25 @@
+ 
+   // Neck + head as one loft, pivoting at the base of the neck.
+   const O = new THREE.Vector3(0.70, 1.36, 0);
+   const NECK_W = [
+-    { x: 0.54,  y: 1.33,  rx: 0.215, ry: 0.27  },
+-    { x: 0.66,  y: 1.44,  rx: 0.18,  ry: 0.25  },
++    { x: 0.52,  y: 1.32,  rx: 0.235, ry: 0.30  },
++    { x: 0.66,  y: 1.44,  rx: 0.19,  ry: 0.265 },
+     { x: 0.78,  y: 1.58,  rx: 0.148, ry: 0.215 },
+     { x: 0.90,  y: 1.72,  rx: 0.126, ry: 0.19  },
+     { x: 1.01,  y: 1.85,  rx: 0.108, ry: 0.17  },
+     { x: 1.11,  y: 1.95,  rx: 0.098, ry: 0.152 },
+     { x: 1.18,  y: 1.98,  rx: 0.094, ry: 0.146 },
+     { x: 1.29,  y: 1.94,  rx: 0.096, ry: 0.142, color: [0.96, 0.94, 0.91] },
+     { x: 1.37,  y: 1.865, rx: 0.084, ry: 0.13,  color: [0.94, 0.91, 0.87] },
+-    { x: 1.45,  y: 1.77,  rx: 0.075, ry: 0.118, color: [0.90, 0.86, 0.82] },
+-    { x: 1.53,  y: 1.67,  rx: 0.068, ry: 0.105, color: [0.85, 0.81, 0.77] },
+-    { x: 1.60,  y: 1.58,  rx: 0.061, ry: 0.092, color: [0.60, 0.56, 0.52] },
+-    { x: 1.655, y: 1.515, rx: 0.055, ry: 0.079, color: [0.45, 0.42, 0.38] },
+-    { x: 1.70,  y: 1.482, rx: 0.042, ry: 0.058, color: [0.34, 0.31, 0.29] },
+-    { x: 1.725, y: 1.468, rx: 0.016, ry: 0.024, color: [0.34, 0.31, 0.29] },
+-    { x: 1.735, y: 1.462, rx: 0.007, ry: 0.011, color: [0.34, 0.31, 0.29] }
++    { x: 1.45,  y: 1.775, rx: 0.074, ry: 0.112, color: [0.90, 0.86, 0.82] },
++    { x: 1.535, y: 1.685, rx: 0.066, ry: 0.098, color: [0.85, 0.82, 0.78] },
++    { x: 1.615, y: 1.60,  rx: 0.058, ry: 0.086, color: [0.62, 0.58, 0.54] },
++    { x: 1.675, y: 1.535, rx: 0.051, ry: 0.074, color: [0.45, 0.42, 0.38] },
++    { x: 1.725, y: 1.497, rx: 0.042, ry: 0.061, color: [0.36, 0.33, 0.31] },
++    { x: 1.765, y: 1.472, rx: 0.031, ry: 0.046, color: [0.32, 0.30, 0.28] },
++    { x: 1.79,  y: 1.457, rx: 0.014, ry: 0.022, color: [0.30, 0.28, 0.27] },
++    { x: 1.80,  y: 1.452, rx: 0.006, ry: 0.010, color: [0.30, 0.28, 0.27] }
+   ];
+   const neckGroup = new THREE.Group();
+   neckGroup.position.copy(O);
+   horseRoot.add(neckGroup);
+
+> build · deepseek/deepseek-v4.1-flash
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -463,9 +463,9 @@
+ 
+   // Ears
+   function makeEar(sign) {
+     const g = new THREE.Group();
+-    g.position.copy(toLocal(new THREE.Vector3(1.17, 2.045, sign * 0.061)));
++    g.position.copy(toLocal(new THREE.Vector3(1.17, 2.045, sign * 0.058)));
+     g.rotation.z = 0.24;
+     g.rotation.x = sign * 0.18;
+     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 12), coatSolidMat);
+     cone.position.y = 0.08;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -479,9 +479,9 @@
+ 
+   // Eyes, glints and nostrils
+   for (const sign of [-1, 1]) {
+     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 20, 16), eyeMat);
+-    eye.position.copy(toLocal(new THREE.Vector3(1.26, 1.94, sign * 0.085)));
++    eye.position.copy(toLocal(new THREE.Vector3(1.27, 1.95, sign * 0.082)));
+     eye.castShadow = true;
+     neckGroup.add(eye);
+ 
+     const dir = new THREE.Vector3(0.45, 0.5, sign * 0.74).normalize();
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -489,9 +489,9 @@
+     glint.position.copy(eye.position).addScaledVector(dir, 0.029);
+     neckGroup.add(glint);
+ 
+     const nostril = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), nostrilMat);
+-    nostril.position.copy(toLocal(new THREE.Vector3(1.70, 1.49, sign * 0.042)));
++    nostril.position.copy(toLocal(new THREE.Vector3(1.73, 1.50, sign * 0.038)));
+     nostril.scale.set(0.012, 0.017, 0.010);
+     neckGroup.add(nostril);
+   }
+ 
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -545,13 +545,13 @@
+   tailGroup.position.copy(TAIL_O);
+   horseRoot.add(tailGroup);
+ 
+   const dock = [
+-    { x: 0.0,   y: 0.0,   rx: 0.05,  ry: 0.055 },
+-    { x: -0.09, y: -0.06, rx: 0.048, ry: 0.053 },
+-    { x: -0.16, y: -0.20, rx: 0.042, ry: 0.047 },
+-    { x: -0.21, y: -0.37, rx: 0.034, ry: 0.039 },
+-    { x: -0.22, y: -0.49, rx: 0.027, ry: 0.031 }
++    { x: 0.0,   y: 0.0,   rx: 0.04,  ry: 0.045 },
++    { x: -0.09, y: -0.06, rx: 0.037, ry: 0.042 },
++    { x: -0.16, y: -0.20, rx: 0.032, ry: 0.036 },
++    { x: -0.21, y: -0.37, rx: 0.026, ry: 0.030 },
++    { x: -0.22, y: -0.49, rx: 0.020, ry: 0.023 }
+   ];
+   const dockMesh = new THREE.Mesh(makeLoftGeometry(dock, 12, new THREE.Vector3(0, 1, 0), [2, 2]), maneMat);
+   dockMesh.castShadow = true;
+   tailGroup.add(dockMesh);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -556,18 +556,18 @@
+   dockMesh.castShadow = true;
+   tailGroup.add(dockMesh);
+ 
+   const dockCurve = new THREE.CatmullRomCurve3(dock.map(s => new THREE.Vector3(s.x, s.y, 0)));
+-  for (let i = 0; i < 52; i++) {
+-    const t = 0.2 + 0.8 * Math.random();
++  for (let i = 0; i < 60; i++) {
++    const t = 0.1 + 0.9 * Math.random();
+     const base = dockCurve.getPoint(t);
+-    const L = rand(0.30, 0.55);
++    const L = rand(0.30, 0.56);
+     const zs = rand(-1, 1);
+-    const p0 = base.clone().add(new THREE.Vector3(rand(-0.015, 0.015), 0.01, rand(-0.015, 0.015)));
+-    const p1 = p0.clone().add(new THREE.Vector3(rand(-0.008, 0.008), -0.38 * L, rand(-0.03, 0.03)));
+-    const p2 = p0.clone().add(new THREE.Vector3(-rand(0.0, 0.02), -0.8 * L, zs * 0.06 + rand(-0.02, 0.02)));
+-    const p3 = p0.clone().add(new THREE.Vector3(-rand(0.0, 0.04), -L, zs * 0.10 + rand(-0.03, 0.03)));
+-    addStrand(tailGroup, [p0, p1, p2, p3], 0.008, maneMat);
++    const p0 = base.clone().add(new THREE.Vector3(rand(-0.02, 0.02), 0.01, rand(-0.02, 0.02)));
++    const p1 = p0.clone().add(new THREE.Vector3(rand(-0.008, 0.008), -0.38 * L, rand(-0.025, 0.025)));
++    const p2 = p0.clone().add(new THREE.Vector3(-rand(0.0, 0.02), -0.8 * L, zs * 0.055 + rand(-0.02, 0.02)));
++    const p3 = p0.clone().add(new THREE.Vector3(-rand(0.0, 0.04), -L, zs * 0.085 + rand(-0.03, 0.03)));
++    addStrand(tailGroup, [p0, p1, p2, p3], 0.0075, maneMat);
+   }
+ 
+   // -------------------------------------------------------------------- legs
+   const pivotY = 1.303;
+
+> build · deepseek/deepseek-v4.1-flash
+Now re-render all four views with the refinements:
+[0m$ [0mcd /tmp/opencode
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot=/tmp/opencode/v2-default.png "file:///home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" 2>/dev/null
+for view in "side:0.3,1.5,5.4" "front34:4.4,1.7,1.9" "rear:-4.2,1.8,2.6"; do
+  name="${view%%:*}"; pos="${view##*:}"
+  sed "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set($pos);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > "/tmp/opencode/view2-$name.html"
+  google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot="/tmp/opencode/v2-$name.png" "file:///tmp/opencode/view2-$name.html" 2>/dev/null
+done
+ls -la /tmp/opencode/v2-*.png
+-rw-rw-r-- 1 aiman aiman 638078 Dec  2 20:08 /tmp/opencode/v2-default.png
+-rw-rw-r-- 1 aiman aiman 613270 Dec  2 20:08 /tmp/opencode/v2-front34.png
+-rw-rw-r-- 1 aiman aiman 619111 Dec  2 20:08 /tmp/opencode/v2-rear.png
+-rw-rw-r-- 1 aiman aiman 569641 Dec  2 20:08 /tmp/opencode/v2-side.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/v2-default.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/v2-side.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/v2-front34.png 
+> build · deepseek/deepseek-v4.1-flash
+Good progress, but there are odd black spikes above the head/poll area. Let me diagnose with a head close-up:
+[0m$ [0mcd /tmp/opencode
+sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set(2.5, 2.2, 1.7);/" -e "s/controls.target.set(0.05, 1.02, 0);/controls.target.set(1.25, 1.82, 0);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > /tmp/opencode/view2-head.html
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot=/tmp/opencode/v2-head.png "file:///tmp/opencode/view2-head.html" 2>/dev/null
+ls -la /tmp/opencode/v2-head.png
+-rw-rw-r-- 1 aiman aiman 682284 Dec  2 20:08 /tmp/opencode/v2-head.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/v2-head.png 
+> build · deepseek/deepseek-v4.1-flash
+Now I can see the issues clearly: the top mane strands near the poll float across the face like antennae, the forelock is barely present, eyes are too bulgy, and nostrils poke out as separate dots. Fixing all of these:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -506,12 +506,12 @@
+ 
+   const crestCurve = new THREE.CatmullRomCurve3(
+     crestWorld.slice(1, 7).map(p => p.clone().sub(O)));
+   for (let i = 0; i < 44; i++) {
+-    const t = 0.02 + 0.86 * (i / 43);
++    const t = 0.02 + 0.76 * (i / 43);
+     const base = crestCurve.getPoint(t);
+-    const L = rand(0.16, 0.28);
+-    const spread = rand(0.85, 1.15);
++    const spread = rand(0.85, 1.15) * (1.0 - 0.45 * t);
++    const L = rand(0.16, 0.28) * (1.0 - 0.25 * t);
+     const jx = () => rand(-0.012, 0.012);
+     const pts = [
+       base.clone().add(new THREE.Vector3(rand(-0.008, 0.008), 0.004, rand(-0.008, 0.008))),
+       base.clone().add(new THREE.Vector3(-0.02 + jx(), -0.05, 0.042 * spread)),
+@@ -523,19 +523,19 @@
+ 
+   // Forelock: strands hanging over the forehead between the ears
+   const headCrest = new THREE.CatmullRomCurve3(
+     crestWorld.slice(6, 9).map(p => p.clone().sub(O)));
+-  for (let i = 0; i < 8; i++) {
+-    const t = rand(0.0, 0.55);
++  for (let i = 0; i < 10; i++) {
++    const t = rand(0.0, 0.30);
+     const p = headCrest.getPoint(t);
+     const tan = headCrest.getTangent(t);
+     const n = new THREE.Vector3(-tan.y, tan.x, 0).normalize();
+-    const z0 = rand(-0.032, 0.032);
++    const z0 = rand(-0.035, 0.035);
+     const pts = [
+-      p.clone().addScaledVector(n, 0.012).add(new THREE.Vector3(0, 0.004, z0)),
++      p.clone().addScaledVector(n, 0.014).add(new THREE.Vector3(0, 0.004, z0)),
+       p.clone().addScaledVector(n, 0.03).add(new THREE.Vector3(0, -0.05, z0 + rand(-0.008, 0.008))),
+-      p.clone().addScaledVector(n, 0.045).add(new THREE.Vector3(0, -0.11, z0 + rand(-0.008, 0.008))),
+-      p.clone().addScaledVector(n, 0.05).add(new THREE.Vector3(0, -0.17 - rand(0, 0.06), z0 + rand(-0.008, 0.008)))
++      p.clone().addScaledVector(n, 0.042).add(new THREE.Vector3(0, -0.115, z0 + rand(-0.008, 0.008))),
++      p.clone().addScaledVector(n, 0.048).add(new THREE.Vector3(0, -0.185 - rand(0, 0.05), z0 + rand(-0.008, 0.008)))
+     ];
+     addStrand(maneGroup, pts, 0.0055, maneMat);
+   }
+ 
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -478,21 +478,21 @@
+   const earR = makeEar(1);
+ 
+   // Eyes, glints and nostrils
+   for (const sign of [-1, 1]) {
+-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 20, 16), eyeMat);
+-    eye.position.copy(toLocal(new THREE.Vector3(1.27, 1.95, sign * 0.082)));
++    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 16), eyeMat);
++    eye.position.copy(toLocal(new THREE.Vector3(1.295, 1.935, sign * 0.078)));
+     eye.castShadow = true;
+     neckGroup.add(eye);
+ 
+     const dir = new THREE.Vector3(0.45, 0.5, sign * 0.74).normalize();
+-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), glintMat);
+-    glint.position.copy(eye.position).addScaledVector(dir, 0.029);
++    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), glintMat);
++    glint.position.copy(eye.position).addScaledVector(dir, 0.026);
+     neckGroup.add(glint);
+ 
+     const nostril = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), nostrilMat);
+-    nostril.position.copy(toLocal(new THREE.Vector3(1.73, 1.50, sign * 0.038)));
+-    nostril.scale.set(0.012, 0.017, 0.010);
++    nostril.position.copy(toLocal(new THREE.Vector3(1.735, 1.492, sign * 0.034)));
++    nostril.scale.set(0.010, 0.015, 0.008);
+     neckGroup.add(nostril);
+   }
+ 
+   // -------------------------------------------------------- mane and forelock
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -312,9 +312,9 @@
+     envMapIntensity: 0.6
+   });
+   const hoofMat = new THREE.MeshStandardMaterial({ color: 0x2b231c, roughness: 0.42, metalness: 0.0, envMapIntensity: 0.9 });
+   const bandMat = new THREE.MeshStandardMaterial({ color: 0x46332a, roughness: 0.62 });
+-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0a0705, roughness: 0.13, metalness: 0.0, envMapIntensity: 1.6 });
++  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x140d08, roughness: 0.18, metalness: 0.0, envMapIntensity: 1.6 });
+   const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+   const nostrilMat = new THREE.MeshStandardMaterial({ color: 0x170f0a, roughness: 0.4, metalness: 0.0 });
+ 
+   // -------------------------------------------------------- geometry utilities
+
+> build · deepseek/deepseek-v4.1-flash
+[0m$ [0mcd /tmp/opencode
+for view in "default:3.1,1.72,3.45:0.05,1.02,0" "head:2.5,2.2,1.7:1.25,1.82,0" "front34:4.4,1.7,1.9:0.05,1.02,0"; do
+  name="${view%%:*}"; rest="${view#*:}"; pos="${rest%%:*}"; tgt="${rest##*:}"
+  sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set($pos);/" -e "s/controls.target.set(0.05, 1.02, 0);/controls.target.set($tgt);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > "/tmp/opencode/view3-$name.html"
+  google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot="/tmp/opencode/v3-$name.png" "file:///tmp/opencode/view3-$name.html" 2>/dev/null
+done
+ls -la /tmp/opencode/v3-*.png
+-rw-rw-r-- 1 aiman aiman 632108 Dec  2 20:08 /tmp/opencode/v3-default.png
+-rw-rw-r-- 1 aiman aiman 609442 Dec  2 20:09 /tmp/opencode/v3-front34.png
+-rw-rw-r-- 1 aiman aiman 671084 Dec  2 20:09 /tmp/opencode/v3-head.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/v3-head.png 
+> build · deepseek/deepseek-v4.1-flash
+The mane's top strands near the poll create floating spikes beside the ears. Since the forelock now covers the poll, let me end the mane a bit further back and flatten the top strands:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -506,11 +506,11 @@
+ 
+   const crestCurve = new THREE.CatmullRomCurve3(
+     crestWorld.slice(1, 7).map(p => p.clone().sub(O)));
+   for (let i = 0; i < 44; i++) {
+-    const t = 0.02 + 0.76 * (i / 43);
++    const t = 0.02 + 0.68 * (i / 43);
+     const base = crestCurve.getPoint(t);
+-    const spread = rand(0.85, 1.15) * (1.0 - 0.45 * t);
++    const spread = rand(0.85, 1.15) * (1.0 - 0.5 * t);
+     const L = rand(0.16, 0.28) * (1.0 - 0.25 * t);
+     const jx = () => rand(-0.012, 0.012);
+     const pts = [
+       base.clone().add(new THREE.Vector3(rand(-0.008, 0.008), 0.004, rand(-0.008, 0.008))),
+
+> build · deepseek/deepseek-v4.1-flash
+[0m$ [0mcd /tmp/opencode
+for view in "head:2.5,2.2,1.7:1.25,1.82,0" "default:3.1,1.72,3.45:0.05,1.02,0" "side:0.3,1.5,5.4:0.05,1.02,0" "rear:-4.2,1.8,2.6:0.05,1.02,0"; do
+  name="${view%%:*}"; rest="${view#*:}"; pos="${rest%%:*}"; tgt="${rest##*:}"
+  sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set($pos);/" -e "s/controls.target.set(0.05, 1.02, 0);/controls.target.set($tgt);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > "/tmp/opencode/view4-$name.html"
+  google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot="/tmp/opencode/v4-$name.png" "file:///tmp/opencode/view4-$name.html" 2>/dev/null
+done
+ls -la /tmp/opencode/v4-*.png
+-rw-rw-r-- 1 aiman aiman 633302 Dec  2 20:09 /tmp/opencode/v4-default.png
+-rw-rw-r-- 1 aiman aiman 672944 Dec  2 20:09 /tmp/opencode/v4-head.png
+-rw-rw-r-- 1 aiman aiman 621241 Dec  2 20:09 /tmp/opencode/v4-rear.png
+-rw-rw-r-- 1 aiman aiman 566950 Dec  2 20:09 /tmp/opencode/v4-side.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/v4-head.png 
+> build · deepseek/deepseek-v4.1-flash
+Those spikes persist — let me isolate their source with two diagnostic renders (hide mane, hide ears):
+[0m$ [0mcd /tmp/opencode
+for diag in "nomane:maneGroup.visible = false;" "noears:earL.visible = false; earR.visible = false;"; do
+  name="${diag%%:*}"; code="${diag#*:}"
+  sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set(2.5, 2.2, 1.7);/" -e "s/controls.target.set(0.05, 1.02, 0);/controls.target.set(1.25, 1.82, 0);/" -e "s/renderer.setAnimationLoop(animate);/${code} renderer.setAnimationLoop(animate);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > "/tmp/opencode/diag-$name.html"
+  google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot="/tmp/opencode/diag-$name.png" "file:///tmp/opencode/diag-$name.html" 2>/dev/null
+done
+ls -la /tmp/opencode/diag-*.png
+-rw-rw-r-- 1 aiman aiman 667601 Dec  2 20:10 /tmp/opencode/diag-noears.png
+-rw-rw-r-- 1 aiman aiman 645972 Dec  2 20:09 /tmp/opencode/diag-nomane.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/diag-nomane.png 
+> build · deepseek/deepseek-v4.1-flash
+All spikes are mane-group strands. Let me isolate forelock vs mane:
+[0m$ [0mcd /tmp/opencode
+sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set(2.5, 2.2, 1.7);/" -e "s/controls.target.set(0.05, 1.02, 0);/controls.target.set(1.25, 1.82, 0);/" -e "s/addStrand(maneGroup, pts, 0.0055, maneMat);/addStrand(maneGroup, pts, 0.0055, maneMat).visible = false;/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > /tmp/opencode/diag-nofore.html
+sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set(2.5, 2.2, 1.7);/" -e "s/controls.target.set(0.05, 1.02, 0);/controls.target.set(1.25, 1.82, 0);/" -e "s/addStrand(maneGroup, pts, 0.006, maneMat);/addStrand(maneGroup, pts, 0.006, maneMat); // mane/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > /tmp/opencode/diag-x.html
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot=/tmp/opencode/diag-nofore.png "file:///tmp/opencode/diag-nofore.html" 2>/dev/null
+ls -la /tmp/opencode/diag-nofore.png
+sed: -e expression #3, char 90: unknown option to `s'
+-rw-rw-r-- 1 aiman aiman 672966 Dec  2 20:10 /tmp/opencode/diag-nofore.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/diag-nofore.png 
+> build · deepseek/deepseek-v4.1-flash
+The forelock is the problem — it hangs into the head volume and pokes out as spikes. Let me rewrite it to drape along the forehead surface (small centerline offsets, tips hanging at the brow):
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -520,24 +520,32 @@
+     ];
+     addStrand(maneGroup, pts, 0.006, maneMat);
+   }
+ 
+-  // Forelock: strands hanging over the forehead between the ears
++  // Forelock: strands draped from the poll along the forehead, tips hanging at the brow
+   const headCrest = new THREE.CatmullRomCurve3(
+     crestWorld.slice(6, 9).map(p => p.clone().sub(O)));
+-  for (let i = 0; i < 10; i++) {
+-    const t = rand(0.0, 0.30);
+-    const p = headCrest.getPoint(t);
+-    const tan = headCrest.getTangent(t);
+-    const n = new THREE.Vector3(-tan.y, tan.x, 0).normalize();
+-    const z0 = rand(-0.035, 0.035);
++  const crestNormal = (t) => {
++    const tan = headCrest.getTangent(Math.min(0.999, Math.max(0.001, t)));
++    return new THREE.Vector3(-tan.y, tan.x, 0).normalize();
++  };
++  for (let i = 0; i < 9; i++) {
++    const t = rand(0.0, 0.42);
++    const t1 = Math.min(1, t + 0.14);
++    const t2 = Math.min(1, t + 0.28);
++    const p0 = headCrest.getPoint(t);
++    const p1 = headCrest.getPoint(t1);
++    const p2 = headCrest.getPoint(t2);
++    const z0 = rand(-0.03, 0.03);
++    const zr = () => z0 + rand(-0.008, 0.008);
+     const pts = [
+-      p.clone().addScaledVector(n, 0.014).add(new THREE.Vector3(0, 0.004, z0)),
+-      p.clone().addScaledVector(n, 0.03).add(new THREE.Vector3(0, -0.05, z0 + rand(-0.008, 0.008))),
+-      p.clone().addScaledVector(n, 0.042).add(new THREE.Vector3(0, -0.115, z0 + rand(-0.008, 0.008))),
+-      p.clone().addScaledVector(n, 0.048).add(new THREE.Vector3(0, -0.185 - rand(0, 0.05), z0 + rand(-0.008, 0.008)))
++      p0.clone().addScaledVector(crestNormal(t), 0.012).add(new THREE.Vector3(0, 0, zr())),
++      p1.clone().addScaledVector(crestNormal(t1), 0.02).add(new THREE.Vector3(0, 0, zr())),
++      p2.clone().addScaledVector(crestNormal(t2), 0.026).add(new THREE.Vector3(0, 0, zr())),
++      p2.clone().addScaledVector(crestNormal(t2), 0.03)
++        .add(new THREE.Vector3(0.015, -0.09 - rand(0, 0.04), zr()))
+     ];
+-    addStrand(maneGroup, pts, 0.0055, maneMat);
++    addStrand(maneGroup, pts, 0.005, maneMat);
+   }
+ 
+   // -------------------------------------------------------------------- tail
+   const TAIL_O = new THREE.Vector3(-1.0, 1.33, 0);
+
+> build · deepseek/deepseek-v4.1-flash
+[0m$ [0mcd /tmp/opencode
+for view in "head:2.5,2.2,1.7:1.25,1.82,0" "default:3.1,1.72,3.45:0.05,1.02,0"; do
+  name="${view%%:*}"; rest="${view#*:}"; pos="${rest%%:*}"; tgt="${rest##*:}"
+  sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set($pos);/" -e "s/controls.target.set(0.05, 1.02, 0);/controls.target.set($tgt);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > "/tmp/opencode/view5-$name.html"
+  google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot="/tmp/opencode/v5-$name.png" "file:///tmp/opencode/view5-$name.html" 2>/dev/null
+done
+ls -la /tmp/opencode/v5-*.png
+-rw-rw-r-- 1 aiman aiman 636562 Dec  2 20:10 /tmp/opencode/v5-default.png
+-rw-rw-r-- 1 aiman aiman 678807 Dec  2 20:10 /tmp/opencode/v5-head.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/v5-head.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/v5-default.png 
+> build · deepseek/deepseek-v4.1-flash
+The default view reads much better now. Final polish: tighten the mane strands to hug the neck and slim the forelock spread:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -510,14 +510,14 @@
+     const t = 0.02 + 0.68 * (i / 43);
+     const base = crestCurve.getPoint(t);
+     const spread = rand(0.85, 1.15) * (1.0 - 0.5 * t);
+     const L = rand(0.16, 0.28) * (1.0 - 0.25 * t);
+-    const jx = () => rand(-0.012, 0.012);
++    const jx = () => rand(-0.009, 0.009);
+     const pts = [
+-      base.clone().add(new THREE.Vector3(rand(-0.008, 0.008), 0.004, rand(-0.008, 0.008))),
+-      base.clone().add(new THREE.Vector3(-0.02 + jx(), -0.05, 0.042 * spread)),
+-      base.clone().add(new THREE.Vector3(-0.03 + jx(), -L * 0.55, 0.085 * spread)),
+-      base.clone().add(new THREE.Vector3(-0.04 + jx(), -L, 0.105 * spread + rand(-0.015, 0.015)))
++      base.clone().add(new THREE.Vector3(rand(-0.006, 0.006), 0.004, rand(-0.006, 0.006))),
++      base.clone().add(new THREE.Vector3(-0.02 + jx(), -0.05, 0.030 * spread)),
++      base.clone().add(new THREE.Vector3(-0.03 + jx(), -L * 0.55, 0.062 * spread)),
++      base.clone().add(new THREE.Vector3(-0.04 + jx(), -L, 0.082 * spread + rand(-0.012, 0.012)))
+     ];
+     addStrand(maneGroup, pts, 0.006, maneMat);
+   }
+ 
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -534,15 +534,15 @@
+     const t2 = Math.min(1, t + 0.28);
+     const p0 = headCrest.getPoint(t);
+     const p1 = headCrest.getPoint(t1);
+     const p2 = headCrest.getPoint(t2);
+-    const z0 = rand(-0.03, 0.03);
+-    const zr = () => z0 + rand(-0.008, 0.008);
++    const z0 = rand(-0.022, 0.022);
++    const zr = () => z0 + rand(-0.006, 0.006);
+     const pts = [
+-      p0.clone().addScaledVector(crestNormal(t), 0.012).add(new THREE.Vector3(0, 0, zr())),
+-      p1.clone().addScaledVector(crestNormal(t1), 0.02).add(new THREE.Vector3(0, 0, zr())),
+-      p2.clone().addScaledVector(crestNormal(t2), 0.026).add(new THREE.Vector3(0, 0, zr())),
+-      p2.clone().addScaledVector(crestNormal(t2), 0.03)
++      p0.clone().addScaledVector(crestNormal(t), 0.010).add(new THREE.Vector3(0, 0, zr())),
++      p1.clone().addScaledVector(crestNormal(t1), 0.016).add(new THREE.Vector3(0, 0, zr())),
++      p2.clone().addScaledVector(crestNormal(t2), 0.022).add(new THREE.Vector3(0, 0, zr())),
++      p2.clone().addScaledVector(crestNormal(t2), 0.026)
+         .add(new THREE.Vector3(0.015, -0.09 - rand(0, 0.04), zr()))
+     ];
+     addStrand(maneGroup, pts, 0.005, maneMat);
+   }
+
+> build · deepseek/deepseek-v4.1-flash
+Now final verification renders, including a trot-state check (patched walk toggle on) at two different animation phases:
+[0m$ [0mcd /tmp/opencode
+for view in "final-default:3.1,1.72,3.45:0.05,1.02,0" "final-side:0.3,1.5,5.4:0.05,1.02,0" "final-rear:-4.2,1.8,2.6:0.05,1.02,0" "final-head:2.5,2.2,1.7:1.25,1.82,0"; do
+  name="${view%%:*}"; rest="${view#*:}"; pos="${rest%%:*}"; tgt="${rest##*:}"
+  sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set($pos);/" -e "s/controls.target.set(0.05, 1.02, 0);/controls.target.set($tgt);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > "/tmp/opencode/$name.html"
+  google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot="/tmp/opencode/$name.png" "file:///tmp/opencode/$name.html" 2>/dev/null
+done
+sed -e "s/let walkTarget = 0/let walkTarget = 1/" -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set(0.3, 1.5, 5.4);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > /tmp/opencode/trotA.html
+sed -e "s/let walkTarget = 0/let walkTarget = 1/" -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set(0.3, 1.5, 5.4);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > /tmp/opencode/trotB.html
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=11500 --screenshot=/tmp/opencode/trotA.png "file:///tmp/opencode/trotA.html" 2>/dev/null
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12300 --screenshot=/tmp/opencode/trotB.png "file:///tmp/opencode/trotB.html" 2>/dev/null
+ls -la /tmp/opencode/final-*.png /tmp/opencode/trot*.png
+-rw-rw-r-- 1 aiman aiman 632866 Dec  2 20:11 /tmp/opencode/final-default.png
+-rw-rw-r-- 1 aiman aiman 674332 Dec  2 20:11 /tmp/opencode/final-head.png
+-rw-rw-r-- 1 aiman aiman 617621 Dec  2 20:11 /tmp/opencode/final-rear.png
+-rw-rw-r-- 1 aiman aiman 565430 Dec  2 20:11 /tmp/opencode/final-side.png
+-rw-rw-r-- 1 aiman aiman 564469 Dec  2 20:11 /tmp/opencode/trotA.png
+-rw-rw-r-- 1 aiman aiman 564876 Dec  2 20:11 /tmp/opencode/trotB.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/final-side.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/trotA.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/trotB.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/final-head.png 
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/final-rear.png 
+> build · deepseek/deepseek-v4.1-flash
+Rear view is solid — tail reads much fuller. One last tweak: hair should cover the top of the dock too:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -565,9 +565,9 @@
+   tailGroup.add(dockMesh);
+ 
+   const dockCurve = new THREE.CatmullRomCurve3(dock.map(s => new THREE.Vector3(s.x, s.y, 0)));
+   for (let i = 0; i < 60; i++) {
+-    const t = 0.1 + 0.9 * Math.random();
++    const t = 0.05 + 0.95 * Math.random();
+     const base = dockCurve.getPoint(t);
+     const L = rand(0.30, 0.56);
+     const zs = rand(-1, 1);
+     const p0 = base.clone().add(new THREE.Vector3(rand(-0.02, 0.02), 0.01, rand(-0.02, 0.02)));
+
+> build · deepseek/deepseek-v4.1-flash
+[0m$ [0mcd /tmp/opencode
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --enable-logging=stderr --screenshot=/tmp/opencode/final2-default.png "file:///home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" 2>&1 | grep -Ei "console|uncaught|error" | grep -vi "sqlite\|gpu\|angle\|swiftshader\|dbus\|libva\|bluez\|crashpad\|net/" | head -n 10
+sed -e "s/camera.position.set(3.1, 1.72, 3.45);/camera.position.set(-4.2, 1.8, 2.6);/" "/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/index.html" > /tmp/opencode/final2-rear.html
+google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --hide-scrollbars --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1280,800 --virtual-time-budget=12000 --screenshot=/tmp/opencode/final2-rear.png "file:///tmp/opencode/final2-rear.html" 2>/dev/null
+ls -la /tmp/opencode/final2-*.png
+-rw-rw-r-- 1 aiman aiman 631398 Dec  2 20:12 /tmp/opencode/final2-default.png
+-rw-rw-r-- 1 aiman aiman 616373 Dec  2 20:12 /tmp/opencode/final2-rear.png
+> build · deepseek/deepseek-v4.1-flash
+[0m→ [0mRead /tmp/opencode/final2-default.png 
+> build · deepseek/deepseek-v4.1-flash
+The final render looks right. Last sanity check on the deliverable file structure:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash
+echo "addStrand(maneGroup: $(grep -c 'addStrand(maneGroup' index.html)"
+echo "addStrand(tailGroup: $(grep -c 'addStrand(tailGroup' index.html)"
+echo "setAnimationLoop: $(grep -c 'setAnimationLoop' index.html)"
+echo "visible=false leftovers: $(grep -c 'visible = false' index.html || true)"
+echo "file size: $(wc -c < index.html) bytes, lines: $(wc -l < index.html)"
+addStrand(maneGroup: 2
+addStrand(tailGroup: 1
+setAnimationLoop: 1
+visible=false leftovers: 0
+file size: 31040 bytes, lines: 743
+> build · deepseek/deepseek-v4.1-flash
+Done. The horse is built, rendered, and verified — I iterated on it against actual screenshots from six camera angles until it read correctly as a horse.
+
+**Deliverable:** `index.html` (single file, ~31 KB) in `/home/aiman/Desktop/horse-eval/runs/deepseek-v4.1-flash/`
+
+**How it works**
+- **Geometry**: a custom parallel-transport loft generator builds the body, neck+head, four legs, tail dock, and hooves from smooth elliptical cross-sections — one continuous surface per part, no blob assembly. Proportions are real-horse scale (16 hh withers, proper stance and gait phases).
+- **Realism details**: bay coat with black points (mane, tail, lower legs, hooves, dark muzzle via vertex colors), procedural fur color + bump maps, physical material with sheen for the coat, glossy dark eyes with specular glints, nostrils, coronet bands, contact shadow and soft sun shadows.
+- **Animation**: idle behavior (breathing, head bobbing, occasional head-lower-and-hold, ear twitches, tail swish) and a trot gait with diagonal leg pairs, knee/hock flexion, and body/head bob — blended when you toggle it.
+- **Scene**: sandy paddock with fog, gradient sky, PMREM environment map from a small procedural sky (gives reflections on the coat/eyes), ACES tone mapping, orbit controls with auto-rotate.
+- **UI**: overlay panel with "Trot in place" and "Auto-rotate" buttons (also keys `W` / `R`); drag to orbit, scroll to zoom, right-drag to pan. A fallback message appears if the CDN is unreachable.
+
+**Verified**: loaded in headless Chrome with software WebGL — no console errors, correct rendering from front/side/rear/head close-up, and both trot animation phases show clean leg motion with no ground penetration (screenshots in `/tmp/opencode/` if you want to look).
+
+Note: it loads three.js r160 from jsDelivr via an import map, so opening it needs an internet connection (the model itself is 100% procedural, no external assets).
