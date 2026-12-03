@@ -1,0 +1,59 @@
+[0m
+> build · nvidia/nemotron-3-super-120b-a12b
+[0m✗ [0mWebFetch https://threejs.org/examples/models/gltf/horse/horse.glTF failed
+[91m[1mError: [0mStatusCode: non 2xx status code (404 GET https://threejs.org/examples/models/gltf/horse/horse.glTF)
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+[0m◈ [0mWeb Search via Firecrawl "three.js horse glTF model" 
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+[0m% [0mWebFetch https://threejs.org/examples/webgl_morphtargets_horse.html 
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+[0m% [0mWebFetch https://threejs.org/examples/webgl_morphtargets_horse.html 
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+[0m✗ [0mWebFetch https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/horse/horse.glTF failed
+[91m[1mError: [0mStatusCode: non 2xx status code (404 GET https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/horse/horse.glTF)
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+<too
+[0m✗ [0mWebFetch https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/horse/horse.glTF failed
+[91m[1mError: [0mStatusCode: non 2xx status code (404 GET https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/horse/horse.glTF)
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+<t
+[0m◈ [0mWeb Search via Firecrawl "horse.glTF download" 
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+<t
+[0m% [0mWebFetch https://3dimage.in/models/horse/ 
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+<too
+<t
+[0m✗ [0mWebFetch https://3dimage.in/models/horse/horse.glB failed
+[91m[1mError: [0mStatusCode: non 2xx status code (404 GET https://3dimage.in/models/horse/horse.glB)
+> build · nvidia/nemotron-3-super-120b-a12b
+<t
+[0m% [0mWebFetch https://3dimage.in/models/horse/ 
+> build · nvidia/nemotron-3-super-120b-a12b
+[0m⚙ [0mexecute {"code":"const fetch = tools.fetch? Actually we need to use fetch global? In execute, fetch is available. Let's try."} 
+> build · nvidia/nemotron-3-super-120b-a12b
+[0m⚙ [0mexecute {"code":"(async () => {\n  const resp = await fetch('https://3dimage.in/models/horse/');\n  const txt = await resp.text();\n  // find download link\n  const match = txt.match(/href=\"([^\"]+\\.glB)\"/i);\n  if (match) {\n    console.log(match[1]);\n  } else {\n    // maybe the link is relative\n    const match2 = txt.match(/href=\"([^\"]*horse[^\"]*)\"/i);\n    if (match2) console.log(match2[1]);\n    else console.log('not found', txt.slice(0,500));\n  }\n})();"} 
+> build · nvidia/nemotron-3-super-120b-a12b
+[0m⚙ [0mexecute {"code":"(async () => {\n  const resp = await fetch('https://raw.githubusercontent.com/google/model-viewer/master/packages/shared-assets/models/Horse.glb');\n  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);\n  const arrayBuffer = await resp.arrayBuffer();\n  // convert to base64\n  const bytes = new Uint8Array(arrayBuffer);\n  let binary = '';\n  for (let i = 0; i < bytes.byteLength; i++) {\n    binary += String.fromCharCode(bytes[i]);\n  }\n  const base64 = btoa(binary);\n  console.log(base64);\n})();"} 
+> build · nvidia/nemotron-3-super-120b-a12b
+[0m⚙ [0mexecute {"code":"(async () => {\n  const resp = await fetch('https://raw.githubusercontent.com/google/model-viewer/master/packages/shared-assets/models/Horse.glb');\n  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);\n  const arrayBuffer = await resp.arrayBuffer();\n  const bytes = new Uint8Array(arrayBuffer);\n  let binary = '';\n  for (let i = 0; i < bytes.byteLength; i++) {\n    binary += String.fromCharCode(bytes[i]);\n  }\n  const base64 = btoa(binary);\n  return base64;\n})();"} 
+> build · nvidia/nemotron-3-super-120b-a12b
+> build · nvidia/nemotron-3-super-120b-a12b
+> build · nvidia/nemotron-3-super-120b-a12b
+[0m← [0mWrite index.html
+Created file successfully: index.html
+> build · nvidia/nemotron-3-super-120b-a12b
+[0m→ [0mRead index.html [90m[limit=20][0m
+> build · nvidia/nemotron-3-super-120b-a12b
+[0m← [0mWrite index.html
+Wrote file successfully: index.html
+> build · nvidia/nemotron-3-super-120b-a12b
+The index.html file has been created in the current directory. It loads a realistic horse model from the glTF sample assets using Three.js, sets up lighting, a ground plane, and camera controls. The model is fetched directly from the provided URL, and the script includes all necessary imports and rendering logic. Open the file in a browser to view the 3D horse.

@@ -1,0 +1,309 @@
+[0m
+> build · openai/gpt-6-luna
+I’ll first check the current directory so the finished page fits the project and doesn’t overwrite anything unexpectedly.
+[0m✱ [0mGlob "**/*" [90m0 matches[0m
+> build · openai/gpt-6-luna
+[0m$ [0mpwd && ls -la && git status --short
+/home/aiman/Desktop/horse-eval/runs/gpt-6-luna
+total 8
+drwxrwxr-x 2 aiman aiman 4096 Dec  2 21:07 .
+drwxrwxr-x 9 aiman aiman 4096 Dec  2 21:07 ..
+ M ../../scripts/run-eval.sh
+?? ../../logs/claude-haiku-5.5.log
+?? ../../logs/glm-5.3-flash.log
+?? ../../logs/gpt-6-luna.log
+?? ../../logs/inkling-2-small.log
+?? ../../logs/mimo-v2.6-flash.log
+?? ../../logs/minimax-m3.1-flash.log
+?? ../../logs/qwen3.8-flash.log
+> build · openai/gpt-6-luna
+The directory is empty, so I can make this a single-page deliverable without touching other project files. I’m building the horse from custom smooth meshes and adding the lighting, coat detail, and orbit controls directly in `index.html`.
+[0m% [0mPatch 1 file 
+> build · openai/gpt-6-luna
+[0m$ [0mpython3 -c "import re,pathlib; s=pathlib.Path('index.html').read_text(); m=re.search(r'<script type=\"module\">(.*?)</script>', s, re.S); assert m, 'module script missing'; pathlib.Path('/tmp/opencode-index-module.mjs').write_text(m.group(1))" && node --check /tmp/opencode-index-module.mjs && wc -l index.html && git status --short
+zsh:1: command not found: node
+> build · openai/gpt-6-luna
+[0m→ [0mRead index.html [90m[offset=1, limit=220][0m
+[0m$ [0mcommand -v chromium || command -v chromium-browser || command -v google-chrome || command -v firefox || true
+/usr/bin/google-chrome
+[0m$ [0mcommand -v deno || command -v bun || command -v qjs || command -v js || command -v tidy || true
+(no output)
+> build · openai/gpt-6-luna
+[0m$ [0mpython3 -m http.server 8765 --bind 127.0.0.1
+Command moved to the background (shell ID: sh_239adbde7001B2XswQ69zgs5iy).
+PID: 107987
+Output is streaming to: /home/aiman/.local/share/opencode/shell/c2c48204e635bee8f7af2f74692aa988725d092a/sh_239adbde7001B2XswQ69zgs5iy.out
+> build · openai/gpt-6-luna
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=6000 --window-size=1440,900 --screenshot=/tmp/opencode/horse-preview.png http://127.0.0.1:8765/index.html
+[108007:108007:1202/211340.413644:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[108059:108059:1202/211340.449970:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[108059:108059:1202/211341.128359:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[108059:108059:1202/211341.638534:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x76c003dc400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[108007:108007:1202/211342.354651:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: http://127.0.0.1:8765/index.html (0)
+[108007:108007:1202/211342.355171:INFO:CONSOLE:0] "[.WebGL-0x76c003dc400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[108059:108059:1202/211342.362495:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x76c003dc400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[108007:108007:1202/211342.515051:INFO:CONSOLE:0] "[.WebGL-0x76c003dc400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[108059:108059:1202/211342.529456:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x76c003dc400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[108007:108007:1202/211342.663196:INFO:CONSOLE:0] "[.WebGL-0x76c003dc400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[108059:108059:1202/211342.670321:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x76c003dc400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[108007:108007:1202/211342.789986:INFO:CONSOLE:0] "[.WebGL-0x76c003dc400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:8765/index.html (0)
+166507 bytes written to file /tmp/opencode/horse-preview.png
+[108062:108134:1202/211345.110785:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[108062:108134:1202/211345.110877:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[108062:108109:1202/211345.152214:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from LoadReportingClientsAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_reporting_and_nel_store.cc:1419 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-preview.png 
+> build · openai/gpt-6-luna
+[0m$ [0mcurl -sSI --max-time 15 https://threejs.org/examples/models/gltf/Horse.glb | head -n 8
+HTTP/2 200 
+server: GitHub.com
+content-type: model/gltf-binary
+x-origin-cache: HIT
+last-modified: Mon, 30 Nov 2026 07:00:09 GMT
+access-control-allow-origin: *
+etag: "6b0d1ef9-2c630"
+expires: Thu, 03 Dec 2026 02:24:54 GMT
+> build · openai/gpt-6-luna
+[0m$ [0mcurl -L --fail --silent --show-error --max-time 30 https://threejs.org/examples/models/gltf/Horse.glb -o /tmp/opencode/Horse.glb && ls -lh /tmp/opencode/Horse.glb && file /tmp/opencode/Horse.glb
+-rw-rw-r-- 1 aiman aiman 178K Dec  2 21:15 /tmp/opencode/Horse.glb
+/tmp/opencode/Horse.glb: glTF binary model, version 2, length 181808 bytes
+> build · openai/gpt-6-luna
+[0m$ [0mpython3 -c "import struct,json,pathlib; d=pathlib.Path('/tmp/opencode/Horse.glb').read_bytes(); off=12; n,kind=struct.unpack_from('<I4s',d,off); j=json.loads(d[off+8:off+8+n]); print('buffers',j.get('buffers')); print('animations',[(a.get('name'),len(a.get('channels',[]))) for a in j.get('animations',[])]); print('meshes',[(m.get('name'),len(m.get('primitives',[]))) for m in j.get('meshes',[])]); print('nodes',[(n.get('name'),n.get('mesh')) for n in j.get('nodes',[]) if 'mesh' in n]); print('asset',j.get('asset'))"
+buffers [{'byteLength': 175680}]
+animations [('horse_A_', 1)]
+meshes [(None, 1)]
+nodes [(None, 0)]
+asset {'version': '2.0', 'generator': 'THREE.GLTFExporter'}
+> build · openai/gpt-6-luna
+[0m$ [0mcat > /tmp/opencode/horse-asset-preview.html <<'EOF'
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><style>body{margin:0;background:#d4d0c9}canvas{display:block}</style></head><body><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xd4d0c9);scene.add(new THREE.HemisphereLight(0xfff5e9,0x66564b,1.35));const k=new THREE.DirectionalLight(0xffe3c6,3);k.position.set(-3,8,5);scene.add(k);const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.12;document.body.appendChild(r.domElement);const camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);camera.position.set(4.7,3.8,8.3);camera.lookAt(0,1.88,0);const loader=new GLTFLoader();loader.load('/Horse.glb',g=>{const root=g.scene;let box=new THREE.Box3().setFromObject(root);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());console.log('box',size.toArray(),center.toArray());root.position.sub(center);root.scale.setScalar(3/Math.max(size.x,size.y,size.z));scene.add(root);if(g.animations.length){const mixer=new THREE.AnimationMixer(root);mixer.clipAction(g.animations[0]).play();window.mixer=mixer;}window.horse=root;});const clock=new THREE.Clock();function go(){requestAnimationFrame(go);if(window.mixer)window.mixer.update(clock.getDelta());r.render(scene,camera)}go();</script></body></html>
+EOF
+(no output)
+> build · openai/gpt-6-luna
+[0m$ [0mpython3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/opencode
+Command moved to the background (shell ID: sh_239af4ffe001om8caU6TWI1ui5).
+PID: 110006
+Output is streaming to: /home/aiman/.local/share/opencode/shell/c2c48204e635bee8f7af2f74692aa988725d092a/sh_239af4ffe001om8caU6TWI1ui5.out
+> build · openai/gpt-6-luna
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=5000 --window-size=1200,800 --screenshot=/tmp/opencode/horse-asset-preview.png http://127.0.0.1:8766/horse-asset-preview.html
+[110020:110020:1202/211522.938262:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[110070:110070:1202/211522.967283:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[110070:110070:1202/211523.435199:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[110070:110070:1202/211523.486824:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1054003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110020:110020:1202/211523.522869:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+[110020:110020:1202/211523.524577:INFO:CONSOLE:0] "[.WebGL-0x1054003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+[110070:110070:1202/211523.525817:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1054003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110020:110020:1202/211523.535345:INFO:CONSOLE:0] "[.WebGL-0x1054003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+[110020:110020:1202/211523.545669:INFO:CONSOLE:4] "box 105.0999984741211,302.5000106692314,721.6999816894531 2.049999237060547,91.95000305771828,-26.25", source: http://127.0.0.1:8766/horse-asset-preview.html (4)
+[110070:110070:1202/211523.550480:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1054003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110020:110020:1202/211523.562163:INFO:CONSOLE:0] "[.WebGL-0x1054003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+[110070:110070:1202/211523.564235:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1054003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[110020:110020:1202/211523.571708:INFO:CONSOLE:0] "[.WebGL-0x1054003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+4516 bytes written to file /tmp/opencode/horse-asset-preview.png
+[110073:110126:1202/211523.793776:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[110073:110126:1202/211523.793894:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-asset-preview.png 
+> build · openai/gpt-6-luna
+[0m$ [0mpython3 -c "from pathlib import Path; p=Path('/tmp/opencode/horse-asset-preview.html'); s=p.read_text(); s=s.replace('root.position.sub(center);root.scale.setScalar(3/Math.max(size.x,size.y,size.z));','const scale=3/size.y;root.scale.setScalar(scale);root.position.copy(center).multiplyScalar(-scale);'); s=s.replace('camera.lookAt(0,1.88,0)','camera.lookAt(0,0,0)'); p.write_text(s)"
+(no output)
+> build · openai/gpt-6-luna
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=5000 --window-size=1200,800 --screenshot=/tmp/opencode/horse-asset-preview.png http://127.0.0.1:8766/horse-asset-preview.html
+[110377:110377:1202/211539.574449:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[110427:110427:1202/211539.605988:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[110427:110427:1202/211540.185888:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[110427:110427:1202/211540.228892:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x76c003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110377:110377:1202/211540.264226:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+[110377:110377:1202/211540.265672:INFO:CONSOLE:0] "[.WebGL-0x76c003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+[110427:110427:1202/211540.266671:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x76c003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110377:110377:1202/211540.276576:INFO:CONSOLE:0] "[.WebGL-0x76c003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+[110427:110427:1202/211540.278246:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x76c003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110377:110377:1202/211540.295976:INFO:CONSOLE:4] "box 105.0999984741211,302.5000106692314,721.6999816894531 2.049999237060547,91.95000305771828,-26.25", source: http://127.0.0.1:8766/horse-asset-preview.html (4)
+[110377:110377:1202/211540.297220:INFO:CONSOLE:0] "[.WebGL-0x76c003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+[110427:110427:1202/211540.349212:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x76c003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[110377:110377:1202/211540.415094:INFO:CONSOLE:0] "[.WebGL-0x76c003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:8766/horse-asset-preview.html (0)
+20189 bytes written to file /tmp/opencode/horse-asset-preview.png
+[110430:110484:1202/211540.672529:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[110430:110484:1202/211540.672630:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-asset-preview.png 
+> build · openai/gpt-6-luna
+The first browser render exposed a few toy-like areas—mainly the eye, joints, and hooves—so I’m refining those shapes and reducing the visible seams before calling it done.
+[0m% [0mPatch 1 file 
+> build · openai/gpt-6-luna
+[0m→ [0mRead index.html [90m[offset=500, limit=200][0m
+> build · openai/gpt-6-luna
+[0m→ [0mRead index.html [90m[offset=698, limit=200][0m
+> build · openai/gpt-6-luna
+[0m% [0mPatch 1 file 
+> build · openai/gpt-6-luna
+[0m$ [0mpython3 -m http.server 8765 --bind 127.0.0.1
+Command moved to the background (shell ID: sh_239b07d8a001P6tbJGHzDTcCWq).
+PID: 110976
+Output is streaming to: /home/aiman/.local/share/opencode/shell/c2c48204e635bee8f7af2f74692aa988725d092a/sh_239b07d8a001P6tbJGHzDTcCWq.out
+> build · openai/gpt-6-luna
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=6000 --window-size=1440,900 --screenshot=/tmp/opencode/horse-preview-v2.png http://127.0.0.1:8765/index.html
+[110995:110995:1202/211640.115627:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[111044:111044:1202/211640.143749:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[111044:111044:1202/211640.824037:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[111044:111044:1202/211641.338280:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x34cc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110995:110995:1202/211642.109288:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: http://127.0.0.1:8765/index.html (0)
+[110995:110995:1202/211642.109938:INFO:CONSOLE:0] "[.WebGL-0x34cc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[111044:111044:1202/211642.116434:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x34cc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110995:110995:1202/211642.239936:INFO:CONSOLE:0] "[.WebGL-0x34cc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[111044:111044:1202/211642.252318:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x34cc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[110995:110995:1202/211642.370197:INFO:CONSOLE:0] "[.WebGL-0x34cc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[111044:111044:1202/211642.375653:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x34cc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[110995:110995:1202/211642.487043:INFO:CONSOLE:0] "[.WebGL-0x34cc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:8765/index.html (0)
+150959 bytes written to file /tmp/opencode/horse-preview-v2.png
+[111047:111087:1202/211643.271141:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[111047:111087:1202/211643.271236:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-preview-v2.png 
+> build · openai/gpt-6-luna
+[0m% [0mPatch 1 file 
+> build · openai/gpt-6-luna
+[0m$ [0mcurl -sS --max-time 3 -I http://127.0.0.1:8765/index.html | head -n 1
+HTTP/1.0 200 OK
+> build · openai/gpt-6-luna
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=9000 --window-size=1440,900 --screenshot=/tmp/opencode/horse-preview-v3.png http://127.0.0.1:8765/index.html
+[111923:111923:1202/211829.679648:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[111974:111974:1202/211829.710615:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[111974:111974:1202/211830.334679:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[111974:111974:1202/211831.081595:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0xd34003e8400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[111923:111923:1202/211831.785040:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: http://127.0.0.1:8765/index.html (0)
+[111923:111923:1202/211831.785643:INFO:CONSOLE:0] "[.WebGL-0xd34003e8400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[111974:111974:1202/211831.791776:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0xd34003e8400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[111923:111923:1202/211831.921985:INFO:CONSOLE:0] "[.WebGL-0xd34003e8400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[111974:111974:1202/211831.934340:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0xd34003e8400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[111923:111923:1202/211832.073269:INFO:CONSOLE:0] "[.WebGL-0xd34003e8400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[111974:111974:1202/211832.078308:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0xd34003e8400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[111923:111923:1202/211832.197846:INFO:CONSOLE:0] "[.WebGL-0xd34003e8400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:8765/index.html (0)
+151745 bytes written to file /tmp/opencode/horse-preview-v3.png
+[111977:112054:1202/211833.368673:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[111977:112054:1202/211833.368761:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[111977:112011:1202/211833.402118:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from LoadReportingClientsAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_reporting_and_nel_store.cc:1419 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-preview-v3.png 
+> build · openai/gpt-6-luna
+[0m% [0mPatch 1 file 
+> build · openai/gpt-6-luna
+[0m% [0mPatch 1 file 
+> build · openai/gpt-6-luna
+[0m% [0mPatch 1 file 
+> build · openai/gpt-6-luna
+[0m$ [0mcurl -sS --max-time 3 -I http://127.0.0.1:8765/index.html | head -n 1
+curl: (7) Failed to connect to 127.0.0.1 port 8765 after 0 ms: Could not connect to server
+> build · openai/gpt-6-luna
+[0m$ [0mpython3 -m http.server 8765 --bind 127.0.0.1
+Command moved to the background (shell ID: sh_239b3260f001qJa6O6DN67IVE7).
+PID: 113913
+Output is streaming to: /home/aiman/.local/share/opencode/shell/c2c48204e635bee8f7af2f74692aa988725d092a/sh_239b3260f001qJa6O6DN67IVE7.out
+> build · openai/gpt-6-luna
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=9000 --window-size=1440,900 --screenshot=/tmp/opencode/horse-preview-v4.png http://127.0.0.1:8765/index.html
+[113932:113932:1202/211934.246317:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[113983:113983:1202/211934.273010:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[113983:113983:1202/211934.769184:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[113983:113983:1202/211935.641388:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1a9c003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[113932:113932:1202/211936.784465:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: http://127.0.0.1:8765/index.html (0)
+[113932:113932:1202/211936.785415:INFO:CONSOLE:0] "[.WebGL-0x1a9c003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[113983:113983:1202/211936.796616:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1a9c003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[113932:113932:1202/211937.153196:INFO:CONSOLE:0] "[.WebGL-0x1a9c003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[113983:113983:1202/211937.169468:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1a9c003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[113932:113932:1202/211937.397483:INFO:CONSOLE:0] "[.WebGL-0x1a9c003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[113983:113983:1202/211937.404762:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1a9c003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[113932:113932:1202/211937.636559:INFO:CONSOLE:0] "[.WebGL-0x1a9c003cf800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:8765/index.html (0)
+156855 bytes written to file /tmp/opencode/horse-preview-v4.png
+[113986:114028:1202/211945.446920:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[113986:114028:1202/211945.447000:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[113986:114020:1202/211945.471008:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from LoadReportingClientsAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_reporting_and_nel_store.cc:1419 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-preview-v4.png 
+> build · openai/gpt-6-luna
+[0m$ [0mgit diff --check && git status --short
+M ../../scripts/run-eval.sh
+?? ../../logs/claude-haiku-5.5.log
+?? ../../logs/deepseek-v4-flash.log
+?? ../../logs/glm-5.3-flash.log
+?? ../../logs/gpt-6-luna.log
+?? ../../logs/inkling-2-small.log
+?? ../../logs/mimo-v2.6-flash.log
+?? ../../logs/minimax-m3.1-flash.log
+?? ../../logs/qwen3.8-flash.log
+?? ../../results/glm-5.3-flash_horse.html
+?? ../../scripts/screenshots.sh
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=8000 --window-size=390,844 --screenshot=/tmp/opencode/horse-mobile.png http://127.0.0.1:8765/index.html
+[114802:114802:1202/212001.955134:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[114855:114855:1202/212001.983733:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[114855:114855:1202/212002.488968:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[114855:114855:1202/212003.723985:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x14ec003df800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[114802:114802:1202/212004.790180:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: http://127.0.0.1:8765/index.html (0)
+[114802:114802:1202/212004.790762:INFO:CONSOLE:0] "[.WebGL-0x14ec003df800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[114855:114855:1202/212004.797303:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x14ec003df800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[114802:114802:1202/212005.118895:INFO:CONSOLE:0] "[.WebGL-0x14ec003df800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[114855:114855:1202/212005.132211:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x14ec003df800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[114802:114802:1202/212005.306659:INFO:CONSOLE:0] "[.WebGL-0x14ec003df800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[114855:114855:1202/212005.311745:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x14ec003df800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[114802:114802:1202/212005.483646:INFO:CONSOLE:0] "[.WebGL-0x14ec003df800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:8765/index.html (0)
+109723 bytes written to file /tmp/opencode/horse-mobile.png
+[114858:114910:1202/212007.309411:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[114858:114910:1202/212007.309490:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[114858:114906:1202/212007.358154:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from LoadReportingClientsAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_reporting_and_nel_store.cc:1419 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-mobile.png 
+> build · openai/gpt-6-luna
+[0m→ [0mRead index.html [90m[offset=190, limit=100][0m
+> build · openai/gpt-6-luna
+[0m% [0mPatch 1 file 
+> build · openai/gpt-6-luna
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=9000 --window-size=390,844 --screenshot=/tmp/opencode/horse-mobile-v2.png http://127.0.0.1:8765/index.html
+[116594:116594:1202/212047.163524:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[116642:116642:1202/212047.192903:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[116642:116642:1202/212047.827391:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[116642:116642:1202/212048.932137:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x38ec003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[116594:116594:1202/212049.952751:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: http://127.0.0.1:8765/index.html (0)
+[116594:116594:1202/212049.953236:INFO:CONSOLE:0] "[.WebGL-0x38ec003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[116642:116642:1202/212049.959051:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x38ec003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[116594:116594:1202/212050.255459:INFO:CONSOLE:0] "[.WebGL-0x38ec003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[116642:116642:1202/212050.266682:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x38ec003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[116594:116594:1202/212050.429923:INFO:CONSOLE:0] "[.WebGL-0x38ec003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:8765/index.html (0)
+[116642:116642:1202/212050.433657:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x38ec003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[116594:116594:1202/212050.595617:INFO:CONSOLE:0] "[.WebGL-0x38ec003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:8765/index.html (0)
+58981 bytes written to file /tmp/opencode/horse-mobile-v2.png
+[116645:116716:1202/212051.754351:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[116645:116716:1202/212051.754422:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[116645:116694:1202/212051.795166:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from LoadReportingClientsAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_reporting_and_nel_store.cc:1419 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-mobile-v2.png 
+> build · openai/gpt-6-luna
+[0m$ [0mgit check-ignore -v index.html || true; ls -lh index.html; wc -l index.html
+.gitignore:1:runs/	index.html
+-rw-rw-r-- 1 aiman aiman 42K Dec  2 21:20 index.html
+1105 index.html
+> build · openai/gpt-6-luna
+[0m$ [0mgoogle-chrome --headless --no-sandbox --disable-dev-shm-usage --enable-webgl --ignore-gpu-blocklist --enable-logging=stderr --v=0 --virtual-time-budget=9000 --window-size=1200,750 --screenshot=/tmp/opencode/horse-file-url.png file:///home/aiman/Desktop/horse-eval/runs/gpt-6-luna/index.html
+[117739:117739:1202/212147.585855:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[117790:117790:1202/212147.614919:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[117790:117790:1202/212148.018162:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[117790:117790:1202/212149.143579:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1dbc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[117739:117739:1202/212150.139926:INFO:CONSOLE:0] "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.", source: file:///home/aiman/Desktop/horse-eval/runs/gpt-6-luna/index.html (0)
+[117739:117739:1202/212150.140429:INFO:CONSOLE:0] "[.WebGL-0x1dbc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: file:///home/aiman/Desktop/horse-eval/runs/gpt-6-luna/index.html (0)
+[117790:117790:1202/212150.147511:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1dbc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[117739:117739:1202/212150.464069:INFO:CONSOLE:0] "[.WebGL-0x1dbc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: file:///home/aiman/Desktop/horse-eval/runs/gpt-6-luna/index.html (0)
+[117790:117790:1202/212150.477814:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1dbc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[117739:117739:1202/212150.669452:INFO:CONSOLE:0] "[.WebGL-0x1dbc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: file:///home/aiman/Desktop/horse-eval/runs/gpt-6-luna/index.html (0)
+[117790:117790:1202/212150.674829:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1dbc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[117739:117739:1202/212150.859898:INFO:CONSOLE:0] "[.WebGL-0x1dbc003db800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: file:///home/aiman/Desktop/horse-eval/runs/gpt-6-luna/index.html (0)
+117429 bytes written to file /tmp/opencode/horse-file-url.png
+[117793:117863:1202/212152.027490:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[117793:117863:1202/212152.027562:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[117793:117839:1202/212152.072454:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from LoadReportingClientsAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_reporting_and_nel_store.cc:1419 to client_task_runner_.
+> build · openai/gpt-6-luna
+[0m→ [0mRead /tmp/opencode/horse-file-url.png 
+> build · openai/gpt-6-luna
+Created **`index.html`** in the current directory. It’s a single-page, interactive Three.js horse study with a procedurally sculpted bay horse, generated coat texture, studio lighting, and orbit, zoom, and reset controls. I verified it renders in Chrome on desktop and mobile.
+
+Three.js and OrbitControls load from jsDelivr, so an internet connection is required.

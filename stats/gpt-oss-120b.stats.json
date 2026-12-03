@@ -1,0 +1,1 @@
+{"model":{"id":"openai/gpt-oss-120b","providerID":"openrouter","variant":"high"},"steps":1,"tokens":{"input":5824,"output":22,"reasoning":254,"cache":{"read":0,"write":0}},"cost":0.0010392}

@@ -1,0 +1,669 @@
+{
+  "range": {
+    "from": 1796258756345,
+    "to": 1796267360312
+  },
+  "sessions": 37,
+  "subagents": 0,
+  "prompts": 37,
+  "steps": 1742,
+  "tokens": {
+    "input": 11043986,
+    "output": 964106,
+    "reasoning": 2372484,
+    "cache": {
+      "read": 255014776,
+      "write": 706949
+    }
+  },
+  "cost": 14.049865057319966,
+  "tools": {
+    "mode": "detail",
+    "totals": {
+      "calls": 2017,
+      "succeeded": 2000,
+      "failed": 17,
+      "unfinished": 0
+    },
+    "usage": [
+      {
+        "name": "shell",
+        "calls": 791,
+        "succeeded": 791,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 152
+      },
+      {
+        "name": "edit",
+        "calls": 738,
+        "succeeded": 726,
+        "failed": 12,
+        "unfinished": 0,
+        "durationP50": 16
+      },
+      {
+        "name": "read",
+        "calls": 374,
+        "succeeded": 373,
+        "failed": 1,
+        "unfinished": 0,
+        "durationP50": 85
+      },
+      {
+        "name": "write",
+        "calls": 58,
+        "succeeded": 58,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 12.5
+      },
+      {
+        "name": "webfetch",
+        "calls": 26,
+        "succeeded": 22,
+        "failed": 4,
+        "unfinished": 0,
+        "durationP50": 116
+      },
+      {
+        "name": "grep",
+        "calls": 9,
+        "succeeded": 9,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 17
+      },
+      {
+        "name": "patch",
+        "calls": 8,
+        "succeeded": 8,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 15
+      },
+      {
+        "name": "websearch",
+        "calls": 6,
+        "succeeded": 6,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 2782.5
+      },
+      {
+        "name": "execute",
+        "calls": 4,
+        "succeeded": 4,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 244
+      },
+      {
+        "name": "bash",
+        "calls": 2,
+        "succeeded": 2,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 94
+      },
+      {
+        "name": "glob",
+        "calls": 1,
+        "succeeded": 1,
+        "failed": 0,
+        "unfinished": 0,
+        "durationP50": 16
+      }
+    ]
+  },
+  "activeDays": 1,
+  "streak": 1,
+  "activity": [
+    {
+      "date": "2026-12-02",
+      "steps": 1742
+    }
+  ],
+  "models": [
+    {
+      "model": {
+        "id": "deepseek/deepseek-v4.1-flash-1017",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 172,
+      "tokens": {
+        "input": 455335,
+        "output": 130883,
+        "reasoning": 209377,
+        "cache": {
+          "read": 47330304,
+          "write": 0
+        }
+      },
+      "cost": 0.27138901200000004
+    },
+    {
+      "model": {
+        "id": "xiaomi/mimo-v2.6-pro",
+        "providerID": "openrouter",
+        "variant": "thinking"
+      },
+      "steps": 181,
+      "tokens": {
+        "input": 319278,
+        "output": 76004,
+        "reasoning": 192464,
+        "cache": {
+          "read": 39004944,
+          "write": 0
+        }
+      },
+      "cost": 3.1965236159999986
+    },
+    {
+      "model": {
+        "id": "thinkingmachines/inkling-2-mini",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 239,
+      "tokens": {
+        "input": 6045693,
+        "output": 66123,
+        "reasoning": 109546,
+        "cache": {
+          "read": 33198336,
+          "write": 0
+        }
+      },
+      "cost": 1.8592657740000003
+    },
+    {
+      "model": {
+        "id": "minimax/minimax-m3.1-flash",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 183,
+      "tokens": {
+        "input": 562207,
+        "output": 77645,
+        "reasoning": 130494,
+        "cache": {
+          "read": 34188800,
+          "write": 0
+        }
+      },
+      "cost": 0.7220464500000001
+    },
+    {
+      "model": {
+        "id": "upstage/solar-mini-4-5",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 119,
+      "tokens": {
+        "input": 405410,
+        "output": 43354,
+        "reasoning": 194259,
+        "cache": {
+          "read": 21415168,
+          "write": 0
+        }
+      },
+      "cost": 0.034973788000000026
+    },
+    {
+      "model": {
+        "id": "tencent/hy4",
+        "providerID": "openrouter",
+        "variant": "high"
+      },
+      "steps": 107,
+      "tokens": {
+        "input": 252424,
+        "output": 37678,
+        "reasoning": 146146,
+        "cache": {
+          "read": 15257600,
+          "write": 0
+        }
+      },
+      "cost": 1.3110846400000007
+    },
+    {
+      "model": {
+        "id": "xiaomi/mimo-v2.6-flash",
+        "providerID": "openrouter",
+        "variant": "thinking"
+      },
+      "steps": 60,
+      "tokens": {
+        "input": 238583,
+        "output": 36583,
+        "reasoning": 174570,
+        "cache": {
+          "read": 10200448,
+          "write": 0
+        }
+      },
+      "cost": 0.1210857144
+    },
+    {
+      "model": {
+        "id": "thinkingmachines/inkling-2-small",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 124,
+      "tokens": {
+        "input": 242375,
+        "output": 69766,
+        "reasoning": 120321,
+        "cache": {
+          "read": 10100736,
+          "write": 0
+        }
+      },
+      "cost": 0.4344218299999999
+    },
+    {
+      "model": {
+        "id": "anthropic/claude-haiku-5.5",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 32,
+      "tokens": {
+        "input": 15439,
+        "output": 61612,
+        "reasoning": 289081,
+        "cache": {
+          "read": 8099146,
+          "write": 383050
+        }
+      },
+      "cost": 1.3082802699999998
+    },
+    {
+      "model": {
+        "id": "deepseek/deepseek-v4.1-flash",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 52,
+      "tokens": {
+        "input": 26052,
+        "output": 33088,
+        "reasoning": 129618,
+        "cache": {
+          "read": 7667328,
+          "write": 0
+        }
+      },
+      "cost": 0.24906676799999997
+    },
+    {
+      "model": {
+        "id": "z-ai/glm-5.3",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 36,
+      "tokens": {
+        "input": 146525,
+        "output": 53102,
+        "reasoning": 139030,
+        "cache": {
+          "read": 6487296,
+          "write": 0
+        }
+      },
+      "cost": 0.7261722869
+    },
+    {
+      "model": {
+        "id": "amazon/ergo-1.0",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 81,
+      "tokens": {
+        "input": 324,
+        "output": 34040,
+        "reasoning": 41984,
+        "cache": {
+          "read": 5972672,
+          "write": 105904
+        }
+      },
+      "cost": 0.593951776
+    },
+    {
+      "model": {
+        "id": "openai/gpt-6-luna",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 46,
+      "tokens": {
+        "input": 138,
+        "output": 26409,
+        "reasoning": 56752,
+        "cache": {
+          "read": 3290923,
+          "write": 127902
+        }
+      },
+      "cost": 0.09049127999999997
+    },
+    {
+      "model": {
+        "id": "deepseek/deepseek-v4-flash-0731",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 29,
+      "tokens": {
+        "input": 547592,
+        "output": 19713,
+        "reasoning": 76547,
+        "cache": {
+          "read": 2637056,
+          "write": 0
+        }
+      },
+      "cost": 0.1271638372
+    },
+    {
+      "model": {
+        "id": "amazon/ergo-1.0",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 51,
+      "tokens": {
+        "input": 200,
+        "output": 22166,
+        "reasoning": 46129,
+        "cache": {
+          "read": 2264354,
+          "write": 90093
+        }
+      },
+      "cost": 0.42419505699999993
+    },
+    {
+      "model": {
+        "id": "deepseek/deepseek-v4.1-flash",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 51,
+      "tokens": {
+        "input": 202030,
+        "output": 31291,
+        "reasoning": 42408,
+        "cache": {
+          "read": 1643262,
+          "write": 0
+        }
+      },
+      "cost": 0.08152876399999999
+    },
+    {
+      "model": {
+        "id": "moonshotai/kimi-k3.1-pro",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 38,
+      "tokens": {
+        "input": 168686,
+        "output": 26370,
+        "reasoning": 24257,
+        "cache": {
+          "read": 1622016,
+          "write": 0
+        }
+      },
+      "cost": 0.9801016200000002
+    },
+    {
+      "model": {
+        "id": "deepseek/deepseek-v4-flash",
+        "providerID": "openrouter",
+        "variant": "xhigh"
+      },
+      "steps": 20,
+      "tokens": {
+        "input": 121378,
+        "output": 25671,
+        "reasoning": 24897,
+        "cache": {
+          "read": 1465600,
+          "write": 0
+        }
+      },
+      "cost": 0.09230495999999999
+    },
+    {
+      "model": {
+        "id": "z-ai/glm-5.3-flash",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 15,
+      "tokens": {
+        "input": 81053,
+        "output": 15178,
+        "reasoning": 76035,
+        "cache": {
+          "read": 1195008,
+          "write": 0
+        }
+      },
+      "cost": 0.074891752
+    },
+    {
+      "model": {
+        "id": "tencent/hy4-flash",
+        "providerID": "openrouter",
+        "variant": "thinking"
+      },
+      "steps": 29,
+      "tokens": {
+        "input": 94087,
+        "output": 12567,
+        "reasoning": 23975,
+        "cache": {
+          "read": 1012403,
+          "write": 0
+        }
+      },
+      "cost": 0.018905436
+    },
+    {
+      "model": {
+        "id": "nvidia/nemotron-3-super-120b-a12b",
+        "providerID": "openrouter",
+        "variant": "medium"
+      },
+      "steps": 20,
+      "tokens": {
+        "input": 708113,
+        "output": 2773,
+        "reasoning": 35786,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "cost": 0.068532075
+    },
+    {
+      "model": {
+        "id": "moonshotai/kimi-k3.1-pro",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 26,
+      "tokens": {
+        "input": 45108,
+        "output": 16958,
+        "reasoning": 16134,
+        "cache": {
+          "read": 597824,
+          "write": 0
+        }
+      },
+      "cost": 0.51366576
+    },
+    {
+      "model": {
+        "id": "xiaomi/mimo-v2.6-pro",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 10,
+      "tokens": {
+        "input": 171086,
+        "output": 35139,
+        "reasoning": 44875,
+        "cache": {
+          "read": 235872,
+          "write": 0
+        }
+      },
+      "cost": 0.68368573332
+    },
+    {
+      "model": {
+        "id": "openai/gpt-oss-20b",
+        "providerID": "openrouter",
+        "variant": "high"
+      },
+      "steps": 4,
+      "tokens": {
+        "input": 132760,
+        "output": 811,
+        "reasoning": 8358,
+        "cache": {
+          "read": 42560,
+          "write": 0
+        }
+      },
+      "cost": 0.00359793
+    },
+    {
+      "model": {
+        "id": "nvidia/nemotron-3.5-lightning",
+        "providerID": "openrouter",
+        "variant": "thinking"
+      },
+      "steps": 7,
+      "tokens": {
+        "input": 19271,
+        "output": 4905,
+        "reasoning": 3786,
+        "cache": {
+          "read": 77440,
+          "write": 0
+        }
+      },
+      "cost": 0.00312851
+    },
+    {
+      "model": {
+        "id": "tencent/hy4",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 4,
+      "tokens": {
+        "input": 20138,
+        "output": 366,
+        "reasoning": 15041,
+        "cache": {
+          "read": 7680,
+          "write": 0
+        }
+      },
+      "cost": 0.055650558999999995
+    },
+    {
+      "model": {
+        "id": "z-ai/glm-4.7-flash",
+        "providerID": "openrouter",
+        "variant": "thinking"
+      },
+      "steps": 2,
+      "tokens": {
+        "input": 16877,
+        "output": 3889,
+        "reasoning": 360,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "cost": 0.0027206585
+    },
+    {
+      "model": {
+        "id": "openai/gpt-oss-120b",
+        "providerID": "openrouter",
+        "variant": "high"
+      },
+      "steps": 1,
+      "tokens": {
+        "input": 5824,
+        "output": 22,
+        "reasoning": 254,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "cost": 0.0010392
+    },
+    {
+      "model": {
+        "id": "z-ai/glm-5.3",
+        "providerID": "openrouter",
+        "variant": "default"
+      },
+      "steps": 2,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "model": {
+        "id": "qwen/qwen3.8-flash",
+        "providerID": "openrouter",
+        "variant": "max"
+      },
+      "steps": 1,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "cost": 0
+    }
+  ]
+}

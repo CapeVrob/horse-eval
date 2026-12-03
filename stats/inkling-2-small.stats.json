@@ -1,0 +1,1 @@
+{"model":{"id":"thinkingmachines/inkling-2-small","providerID":"openrouter","variant":"max"},"steps":124,"tokens":{"input":242375,"output":69766,"reasoning":120321,"cache":{"read":10100736,"write":0}},"cost":0.4344218299999999}

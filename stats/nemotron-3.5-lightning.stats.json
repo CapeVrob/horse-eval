@@ -1,0 +1,1 @@
+{"model":{"id":"nvidia/nemotron-3.5-lightning","providerID":"openrouter","variant":"thinking"},"steps":7,"tokens":{"input":19271,"output":4905,"reasoning":3786,"cache":{"read":77440,"write":0}},"cost":0.00312851}

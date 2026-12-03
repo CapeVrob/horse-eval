@@ -1,0 +1,1 @@
+{"model":{"id":"deepseek/deepseek-v4-flash","providerID":"openrouter","variant":"xhigh"},"steps":20,"tokens":{"input":121378,"output":25671,"reasoning":24897,"cache":{"read":1465600,"write":0}},"cost":0.09230495999999999}

@@ -1,0 +1,1 @@
+{"model":{"id":"openai/gpt-6-luna","providerID":"openrouter","variant":"max"},"steps":46,"tokens":{"input":138,"output":26409,"reasoning":56752,"cache":{"read":3290923,"write":127902}},"cost":0.09049127999999997}

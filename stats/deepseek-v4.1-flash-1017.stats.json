@@ -1,0 +1,1 @@
+{"model":{"id":"deepseek/deepseek-v4.1-flash-1017","providerID":"openrouter","variant":"max"},"steps":172,"tokens":{"input":455335,"output":130883,"reasoning":209377,"cache":{"read":47330304,"write":0}},"cost":0.27138901200000004}

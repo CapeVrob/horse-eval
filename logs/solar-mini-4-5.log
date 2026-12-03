@@ -1,0 +1,2877 @@
+[0m
+> build · upstage/solar-mini-4-5
+[0m$ [0mpwd && ls -la && node --version 2>/dev/null; npm --version 2>/dev/null; python3 --version
+/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5
+total 8
+drwxrwxr-x  2 aiman aiman 4096 Dec  2 21:35 .
+drwxrwxr-x 19 aiman aiman 4096 Dec  2 21:35 ..
+Python 3.14.4
+[0m$ [0mwhich chromium chromium-browser google-chrome google-chrome-stable firefox 2>/dev/null; ls /root/.cache/ms-playwright 2>/dev/null; npm ls -g --depth=0 2>/dev/null | head -30
+chromium not found
+chromium-browser not found
+/usr/bin/google-chrome
+/usr/bin/google-chrome-stable
+/usr/bin/firefox
+> build · upstage/solar-mini-4-5
+[0m$ [0mcommand -v node npm npx; node --version; npm --version
+zsh:1: command not found: node
+zsh:1: command not found: npm
+[0m$ [0mgoogle-chrome --version; ls /usr/lib/chromium 2>/dev/null | head
+Google Chrome 158.0.8127.107
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode && curl -sL -o three.module.js https://unpkg.com/three@0.160.0/build/three.module.js && ls -la three.module.js && grep -c "</script" three.module.js; head -c 300 three.module.js
+-rw-rw-r-- 1 aiman aiman 1272972 Dec  2 21:35 three.module.js
+0
+/**
+ * @license
+ * Copyright 2010-2023 Three.js Authors
+ * SPDX-License-Identifier: MIT
+ */
+const REVISION = '160';
+
+const MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
+const TOUCH = { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
+const CullFaceNone = 0;
+const CullFace
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode && curl -s -o /dev/null -w "%{http_code}\n" https://unpkg.com/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js
+200
+[0m$ [0mcd /tmp/opencode && for v in 0.158.0 0.155.0 0.152.2 0.149.0; do code=$(curl -s -o /dev/null -w "%{http_code}" https://unpkg.com/three@$v/build/three.min.js); echo "$v three.min.js -> $code $(curl -s -o /dev/null -w '%{size_download}' https://unpkg.com/three@$v/build/three.min.js)"; done
+0.158.0 three.min.js -> 200 651651
+0.155.0 three.min.js -> 200 644798
+0.152.2 three.min.js -> 200 633338
+0.149.0 three.min.js -> 200 608081
+> build · upstage/solar-mini-4-5
+I'll build this as a single self-contained HTML file with a procedurally modeled, animated horse. Let me first set up a workspace and verify I can render it headlessly for visual checks.
+[0m$ [0mmkdir -p /tmp/opencode/horse && cd /tmp/opencode/horse && curl -sL -o three.min.js https://unpkg.com/three@0.158.0/build/three.min.js && ls -la three.min.js && grep -o "REVISION = \"[0-9]*\"" three.min.js | head -1
+-rw-rw-r-- 1 aiman aiman 651651 Dec  2 21:39 three.min.js
+[0m$ [0mcd /tmp/opencode/horse 2>/dev/null || mkdir -p /tmp/opencode/horse && cd /tmp/opencode/horse; cat > gltest.html <<'EOF'
+<!doctype html><html><body style="margin:0"><canvas id="c" width="200" height="200"></canvas><script>
+const gl = document.getElementById('c').getContext('webgl2');
+document.title = gl ? 'WEBGL_OK' : 'WEBGL_FAIL';
+if (gl) { gl.clearColor(0.2,0.5,0.3,1); gl.clear(gl.COLOR_BUFFER_BIT); }
+</script></body></html>
+EOF
+google-chrome --headless=new --no-sandbox --disable-gpu --use-gl=swiftshader --use-angle=swiftshader --virtual-time-budget=2000 --screenshot=/tmp/opencode/horse/gl.png --window-size=200,200 file:///tmp/opencode/horse/gltest.html 2>&1 | tail -5; echo "---"; ls -la /tmp/opencode/horse/gl.png 2>/dev/null
+[163540:163540:1202/213934.876751:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[163540:163540:1202/213934.896329:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x38bc003d6a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+1127 bytes written to file /tmp/opencode/horse/gl.png
+---
+-rw-rw-r-- 1 aiman aiman 1127 Dec  2 21:39 /tmp/opencode/horse/gl.png
+> build · upstage/solar-mini-4-5
+WebGL works headless (with SwiftShader). Now I'll build the horse procedurally — I'll iterate visually with screenshots. First, the core scene and model code:
+[0m← [0mWrite /tmp/opencode/horse/template.html
+Wrote file successfully: /tmp/opencode/horse/template.html
+> build · upstage/solar-mini-4-5
+Now the main application — procedural horse anatomy, materials, environment, and walk cycle:
+[0m← [0mWrite /tmp/opencode/horse/app.js
+Wrote file successfully: /tmp/opencode/horse/app.js
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -435,9 +435,9 @@
+         const cy = Math.sin(a) * heights[i];
+         pos.push(
+           points[i].x + u.x * cx + v.x * cy,
+           points[i].y + u.y * cx + v.y * cy,
+-          points[i].z + u.z * cx + v.z * cz2(cy, v)
++          points[i].z + u.z * cx + v.z * cy
+         );
+         uv.push(j / segments, frames.lengths[i] / frames.total);
+       }
+     }
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -460,11 +460,8 @@
+     geo.computeVertexNormals();
+     return geo;
+   }
+ 
+-  // tiny helper kept inline-friendly (avoids an extra closure in the hot loop)
+-  function cz2(cy, v) { return v.z * cy; }
+-
+   function makeStrand(points, r0, r1, segments) {
+     const frames = computeFrames(points);
+     const n = points.length;
+     const widths = new Array(n);
+
+> build · upstage/solar-mini-4-5
+[0m→ [0mRead /tmp/opencode/horse/app.js [90m[limit=130, offset=430][0m
+> build · upstage/solar-mini-4-5
+[0m→ [0mRead /tmp/opencode/horse/app.js [90m[limit=120, offset=559][0m
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -518,10 +518,32 @@
+   const neckFrames = computeFrames(neckPoints);
+   const neck = new THREE.Mesh(makeLoft(neckPoints, neckWidths, neckHeights, 32), bodyMat);
+   horse.add(neck);
+ 
++  const headPoints = [
++    new THREE.Vector3(0,  0.00, 0.02),
++    new THREE.Vector3(0, -0.04, 0.14),
++    new THREE.Vector3(0, -0.08, 0.27),
++    new THREE.Vector3(0, -0.14, 0.41),
++    new THREE.Vector3(0, -0.21, 0.55),
++    new THREE.Vector3(0, -0.27, 0.67),
++    new THREE.Vector3(0, -0.31, 0.76),
++    new THREE.Vector3(0, -0.33, 0.82)
++  ];
++  const headW = [0.112, 0.112, 0.104, 0.095, 0.082, 0.068, 0.055, 0.042];
++  const headH = [0.145, 0.140, 0.130, 0.120, 0.108, 0.092, 0.078, 0.060];
++
++  const headPivot = new THREE.Group();
++  headPivot.position.set(0, 1.875, 1.360);
++  horse.add(headPivot);
++
++  const headGeo = makeLoft(headPoints, headW, headH, 36);
++  const headMesh = new THREE.Mesh(headGeo, bodyMat);
++  headPivot.add(headMesh);
++
+   // mane along the crest of the neck
+   {
++    const headFrames = computeFrames(headPoints);
+     const maneCount = 34;
+     for (let i = 0; i < maneCount; i++) {
+       const idx = 1 + Math.floor((i / (maneCount - 1)) * (neckPoints.length - 3));
+       const p = neckPoints[idx];
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -570,10 +570,10 @@
+       horse.add(mesh);
+     }
+ 
+     // forelock
+-    const headFrames = computeFrames(headPoints());
+-    const pollCrest = headPoints()[0].clone().addScaledVector(headFrames.vs[0], headHeights[0] * 0.90);
++    const headFrames = computeFrames(headPoints);
++    const pollCrest = headPoints[0].clone().addScaledVector(headFrames.vs[0], headH[0] * 0.90);
+     for (let i = 0; i < 9; i++) {
+       const side = (i / 8 - 0.5) * 1.4;
+       const len = 0.10 + rand() * 0.11;
+       const phase = rand() * Math.PI * 2;
+@@ -589,35 +589,12 @@
+         );
+       }
+       const geo = makeStrand(pts, 0.011, 0.002, 6);
+       const mesh = new THREE.Mesh(geo, maneMat);
+-      horse.add(mesh);
++      headPivot.add(mesh);
+     }
+   }
+ 
+-  function headPoints() {
+-    return [
+-      new THREE.Vector3(0,  0.00, 0.02),
+-      new THREE.Vector3(0, -0.04, 0.14),
+-      new THREE.Vector3(0, -0.08, 0.27),
+-      new THREE.Vector3(0, -0.14, 0.41),
+-      new THREE.Vector3(0, -0.21, 0.55),
+-      new THREE.Vector3(0, -0.27, 0.67),
+-      new THREE.Vector3(0, -0.31, 0.76),
+-      new THREE.Vector3(0, -0.33, 0.82)
+-    ];
+-  }
+-  const headW = [0.112, 0.112, 0.104, 0.095, 0.082, 0.068, 0.055, 0.042];
+-  const headH = [0.145, 0.140, 0.130, 0.120, 0.108, 0.092, 0.078, 0.060];
+-
+-  const headPivot = new THREE.Group();
+-  headPivot.position.set(0, 1.875, 1.360);
+-  horse.add(headPivot);
+-
+-  const headGeo = makeLoft(headPoints(), headW, headH, 36);
+-  const headMesh = new THREE.Mesh(headGeo, bodyMat);
+-  headPivot.add(headMesh);
+-
+   // ears
+   [1, -1].forEach(function (side) {
+     const ear = new THREE.Group();
+     ear.position.set(side * 0.070, 0.122, 0.058);
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -829,12 +829,8 @@
+ 
+     // tail has a mind of its own
+     tail.rotation.z = 0.055 * Math.sin(time * 1.9 + 0.6);
+     tail.rotation.x = -0.040 * Math.sin(time * 1.4 + 1.1);
+-
+-    // very subtle breathing of the barrel
+-    const breath = 1 + Math.sin(time * 1.1) * 0.0035;
+-    body.scale.set(1, breath, 1);
+   }
+ 
+   /* ------------------------------- camera ------------------------------- */
+ 
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && grep -c "</script" three.min.js; python3 - <<'EOF'
+from pathlib import Path
+tpl = Path('template.html').read_text()
+three = Path('three.min.js').read_text()
+app = Path('app.js').read_text()
+assert '</script' not in three.lower()
+html = tpl.replace('/*__THREE__*/', three).replace('/*__APP__*/', app)
+Path('index.html').write_text(html)
+print('built', len(html))
+EOF
+0
+built 685020
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=9000 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/shot.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "console|error|warning|uncaught" | head -30; echo "---"; ls -la shot.png
+[169183:169183:1202/214145.565610:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[169136:169136:1202/214145.906711:INFO:CONSOLE:106] "Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation", source: file:///tmp/opencode/horse/index.html (106)
+[169136:169136:1202/214145.914834:INFO:CONSOLE:689] "Uncaught SyntaxError: Identifier 'headFrames' has already been declared", source: file:///tmp/opencode/horse/index.html (689)
+[169185:169235:1202/214146.340565:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[169185:169235:1202/214146.340640:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+---
+-rw-rw-r-- 1 aiman aiman 295241 Dec  2 21:41 shot.png
+> build · upstage/solar-mini-4-5
+[0m→ [0mRead /tmp/opencode/horse/app.js [90m[limit=60, offset=520][0m
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -570,9 +570,8 @@
+       horse.add(mesh);
+     }
+ 
+     // forelock
+-    const headFrames = computeFrames(headPoints);
+     const pollCrest = headPoints[0].clone().addScaledVector(headFrames.vs[0], headH[0] * 0.90);
+     for (let i = 0; i < 9; i++) {
+       const side = (i / 8 - 0.5) * 1.4;
+       const len = 0.10 + rand() * 0.11;
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -544,9 +544,9 @@
+   {
+     const headFrames = computeFrames(headPoints);
+     const maneCount = 34;
+     for (let i = 0; i < maneCount; i++) {
+-      const idx = 1 + Math.floor((i / (maneCount - 1)) * (neckPoints.length - 3));
++      const idx = 1 + Math.floor((i / (maneCount - 1)) * (neckPoints.length - 2));
+       const p = neckPoints[idx];
+       const u = neckFrames.us[idx];
+       const v = neckFrames.vs[idx];
+       const t = neckFrames.tangents[idx];
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from pathlib import Path
+tpl = Path('template.html').read_text()
+three = Path('three.min.js').read_text()
+app = Path('app.js').read_text()
+Path('index.html').write_text(tpl.replace('/*__THREE__*/', three).replace('/*__APP__*/', app))
+print('built')
+EOF
+google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=9000 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/shot.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "uncaught|syntaxerror|typeerror|referenceerror|console" | head -20; echo "---"; ls -la shot.png
+built
+[169826:169826:1202/214158.830102:INFO:CONSOLE:106] "Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation", source: file:///tmp/opencode/horse/index.html (106)
+[169826:169826:1202/214159.189456:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190096:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190125:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190143:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190152:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190165:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190404:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190439:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190465:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190478:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190496:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190517:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190531:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190543:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190557:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190569:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190583:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190837:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+[169826:169826:1202/214159.190864:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/index.html (112)
+---
+-rw-rw-r-- 1 aiman aiman 1370237 Dec  2 21:42 shot.png
+> build · upstage/solar-mini-4-5
+[0m→ [0mRead /tmp/opencode/horse/shot.png 
+> build · upstage/solar-mini-4-5
+The screenshot can't be viewed directly by this model, so I'll validate programmatically (scene graph checks, pixel analysis, ASCII renders). First, let me diagnose the NaN geometry warnings:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -453,8 +453,19 @@
+       }
+     }
+ 
+     const geo = new THREE.BufferGeometry();
++    for (let q = 0; q < pos.length; q++) {
++      if (!isFinite(pos[q])) {
++        console.error('LOFT_NAN', {
++          rings: n, segments: segments,
++          first: [points[0].x, points[0].y, points[0].z],
++          last: [points[n - 1].x, points[n - 1].y, points[n - 1].z],
++          w0: widths[0], h0: heights[0]
++        });
++        break;
++      }
++    }
+     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+     geo.setIndex(idx);
+     geo.computeVertexNormals();
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from pathlib import Path
+tpl = Path('template.html').read_text()
+three = Path('three.min.js').read_text()
+app = Path('app.js').read_text()
+Path('index.html').write_text(tpl.replace('/*__THREE__*/', three).replace('/*__APP__*/', app))
+EOF
+google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=3000 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/shot.png file:///tmp/opencode/horse/index.html 2>&1 | grep -E "LOFT_NAN|Uncaught|SyntaxError" | sort | uniq -c | head -20
+1 [170909:170909:1202/214225.692040:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.692481:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.692514:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.692528:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.692543:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693108:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693134:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693152:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693162:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693175:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693208:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693222:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693237:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693248:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693262:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693415:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693445:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.693704:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.694159:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+      1 [170909:170909:1202/214225.694185:INFO:CONSOLE:574] "LOFT_NAN [object Object]", source: file:///tmp/opencode/horse/index.html (574)
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -455,14 +455,14 @@
+ 
+     const geo = new THREE.BufferGeometry();
+     for (let q = 0; q < pos.length; q++) {
+       if (!isFinite(pos[q])) {
+-        console.error('LOFT_NAN', {
++        console.error('LOFT_NAN ' + JSON.stringify({
+           rings: n, segments: segments,
+           first: [points[0].x, points[0].y, points[0].z],
+           last: [points[n - 1].x, points[n - 1].y, points[n - 1].z],
+           w0: widths[0], h0: heights[0]
+-        });
++        }));
+         break;
+       }
+     }
+     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from pathlib import Path
+tpl = Path('template.html').read_text()
+three = Path('three.min.js').read_text()
+app = Path('app.js').read_text()
+Path('index.html').write_text(tpl.replace('/*__THREE__*/', three).replace('/*__APP__*/', app))
+EOF
+google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=800,600 --virtual-time-budget=1200 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/shot.png file:///tmp/opencode/horse/index.html 2>&1 | grep -o "LOFT_NAN.*" | sort | uniq -c | head -20
+34 LOFT_NAN {"rings":6,"segments":6,"first":[null,null,null],"last":[null,null,null],"w0":0.0135,"h0":0.0135}", source: file:///tmp/opencode/horse/index.html (574)
+      1 LOFT_NAN {"rings":7,"segments":32,"first":[1.5,0.48,0.205],"last":[1.875,1.36,0.115],"w0":0.245}", source: file:///tmp/opencode/horse/index.html (574)
+> build · upstage/solar-mini-4-5
+Found it — the neck profile was mapped with the wrong indices. Fixing:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -521,11 +521,11 @@
+     [0, 1.830, 1.100, 0.142, 0.180],
+     [0, 1.870, 1.260, 0.122, 0.160],
+     [0, 1.875, 1.360, 0.115, 0.150]
+   ];
+-  const neckPoints = neckProfile.map(function (p) { return new THREE.Vector3(p[1], p[2], p[3]); });
+-  const neckWidths = neckProfile.map(function (p) { return p[4]; });
+-  const neckHeights = neckProfile.map(function (p) { return p[5]; });
++  const neckPoints = neckProfile.map(function (p) { return new THREE.Vector3(0, p[1], p[2]); });
++  const neckWidths = neckProfile.map(function (p) { return p[3]; });
++  const neckHeights = neckProfile.map(function (p) { return p[4]; });
+ 
+   const neckFrames = computeFrames(neckPoints);
+   const neck = new THREE.Mesh(makeLoft(neckPoints, neckWidths, neckHeights, 32), bodyMat);
+   horse.add(neck);
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 -c "import PIL; print('PIL', PIL.__version__)" 2>&1; python3 -c "import numpy; print('numpy', numpy.__version__)" 2>&1
+PIL 12.1.1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import numpy; print('numpy', numpy.__version__)
+    ^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'numpy'
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from pathlib import Path
+tpl = Path('template.html').read_text()
+three = Path('three.min.js').read_text()
+app = Path('app.js').read_text()
+Path('index.html').write_text(tpl.replace('/*__THREE__*/', three).replace('/*__APP__*/', app))
+print('built')
+EOF
+google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=2500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/shot.png file:///tmp/opencode/horse/index.html 2>&1 | grep -cE "LOFT_NAN|Uncaught|SyntaxError|TypeError"
+built
+0
+> build · upstage/solar-mini-4-5
+[0m← [0mWrite /tmp/opencode/horse/analyze.py
+Created file successfully: /tmp/opencode/horse/analyze.py
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 analyze.py shot.png
+size 1440 900
+mean [140, 139, 105]
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ################## bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;;;;;;;;;;
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;############### bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;;;#;;;;;;
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,;;#########;;;;;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#########
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ;;;;;;;;;;;;;;;;bbbbbbbbBbBbbBbbbbbbbbbbbBBbBbBBBbbBbBbBbBBbBbbbbbbbBBbbbbbb ########
+bbbbbbbbbbbbbbbbBBbbbbbbbBBBBBBbbBb;;;;;;;;;;;;;;; BBbBBBBBBBBBBBBBBBBBBBBbBBBBBBBBBBBBBBBBBBBBBBbbBBBbBBbbbbBbbb ######
+BbbbBBBbBBbBbbbBBBBBBbBBBBBBBBBBBBB ###;;;;;;#### BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbBBBBBBBbbBBbBBBBb ####
+BBbBbBBBbBBBBbbBBBBBBBBBBBBBBBBBBBBBB########### BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbbBBBBBBBBbBbb 
+BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBb   ##  bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbBBBBBBBBBBBbBB
+BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbbBB
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBb
+b:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBb
+    ::::::::::::::::::::::::::::::::BB :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: bBB 
+                                    BB                                                                              bBB 
+ ,   ,,,,,,,,,,,,,,, ,,,,,,,,,,,,,, BB ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,,,,,,,,,,,,,,  , ,, ,  bBB,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBb,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, bBB,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBBBBBBBB ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,   ,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, BBBBB BBBBBBBBBB ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, BBBBBBBBBBBBBBBBBBBBB ,,,,,,,,,,,,,,       ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,, BBBBBBBBBBBBBBBBBBBBBBBBB ,,,,  bBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBBBBBBwBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,bBBBBBBBBBbbb b##bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,, BBBBBBBBBbb ,,,,, b##bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,BBBBBBBBBb ,,,,,,,,,,, ##BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,, BBBBBBBB ,,,,,,,,,,,,,,,, ##BBBBBBBBBBBBBBBBBBBBBBBBBBBBb,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,BBBBBBb ,,,,,,,,,,,,,,,,,, BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,, BBBb ,,,,,,,,,,,,,,,,,,,,bBBBBBBBBBBBBBBBBBBBBBBBBBBBBb,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,  ,,,,,,,,,,,,,,,,,,,,,,, BBBBBBBBBBBBBBBBBBBBBBBb#### ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,bBBBBBBBBBBBBBBbb#####bb  , #,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, b#bBBB#######bb   ,,,,,,,,# ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,    bb    ,,,,,,,,,,,,,,,w ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,   ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,  , ,,,,,,,,,  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,                                   ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,                                                ,,, ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,, ,                                                                 ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,, ,, ,,                                                                           , ,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,                                                                                     ,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,, ,                                                                                            ,,,,,,,,,,,,,,
+,,,,,,,,,,                                                                                              ,  , ,,,,,,,,,,,
+,,,,,,  ,,                                                                                                 ,   ,,,,,,,,,
+,,,,,,                                                                                                            ,,  ,,
+,,, ,                                                                                                             ,   ,,
+, ,                                                                                                                    ,
+  ,                                                                                                                     
+,                                                                                                                       
+                                                                                                                        
+;
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('shot.png').convert('RGB')
+W,H = im.size
+pts = {'TL':(20,20),'TC':(W//2,20),'TR':(W-20,20),'C':(W//2,H//2),'BC':(W//2,H-20),'BL':(20,H-20),'BR':(W-20,H-20),'topmid':(W//2,int(H*0.15)),'horizon':(W//2,int(H*0.45)),'botmid':(W//2,int(H*0.85))}
+for k,(x,y) in pts.items():
+    print(k, im.getpixel((x,y)))
+# unique-ish colors
+from collections import Counter
+small = im.resize((160,100))
+c = Counter(small.getdata())
+print('top colors:')
+for col,n in c.most_common(12): print(col, n)
+EOF
+<stdin>:10: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+TL (193, 183, 165)
+TC (214, 203, 180)
+TR (44, 52, 25)
+C (59, 31, 15)
+BC (126, 126, 90)
+BL (102, 106, 74)
+BR (113, 116, 82)
+topmid (211, 196, 168)
+horizon (97, 56, 33)
+botmid (141, 139, 102)
+top colors:
+(222, 213, 192) 132
+(135, 143, 101) 63
+(133, 141, 100) 59
+(131, 139, 98) 57
+(132, 132, 95) 56
+(117, 119, 84) 56
+(137, 145, 103) 55
+(136, 144, 102) 54
+(135, 143, 102) 53
+(132, 140, 99) 52
+(139, 147, 105) 50
+(134, 142, 100) 49
+> build · upstage/solar-mini-4-5
+[0m← [0mWrite /tmp/opencode/horse/analyze2.py
+Created file successfully: /tmp/opencode/horse/analyze2.py
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 analyze2.py shot.png
+bbbbb:b:b:::::bbbbbbbbbbbbbWWbWbbbbbb ###################### bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb #######;;;;
+:bb:bb:bbbbbbbbbbbbbbbWbWbbbbbbbbbbbbb: ###################:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ###########
+bbbbb:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;################;;:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb###########
+bbbbbWbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;;;;##########;;;;; bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ##########
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;;;;;;;;;;;;;;;;;;; bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb #########
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ##;;;;;;;;;;;;;###bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ########
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ################ bbbbbbbbbbbbBbBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ######
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb############### bbbbbbbbbbbbbbbbbbbbbbbBbBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ###
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbB############# bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBBBBbbbbbbbbbbbBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#bb
+bbbbbbbbbbbbbbbbbbbbbbbbBbbbbbbbbbbBbbbbbbBBbb  ####  bbbbBBbBBBbBBBBBBBBBBBBbBBbbbbbbbbbbBBbBBBBBbbbbbBBbbbbbbbBbbbbBbbBbbbbbbbbbbbbbbbb#bb
+bbbbbbbbbbbbbbBbbbbbbbbbbbBbbbbbbbBbbbbbbBBBbBbBbBbBBBBBBbBBBBBBBbBBBBBBBbBBBBBBBbBBBBBBBbbBBbbBBBbBbbbbbBbBBbbbbbbbbbbbbbbbbBBbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBbb
+:::::::b:::bbWbWWWbWbbbWbWWWWbbbbbbbWWWWbbBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbWWWbbbbbbbWbWWWWbbbWbWWbWWbb::bb:::#Bbb
+:::b:::bb:bbWWWbWWbbbWbWWbWbbbbbbbWWWbbbbbBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbWWWWbbbbbbWWWWbWbbbWWWWWbbb:b:::b#Bb:
+::::::::::::::::::::::WWWWWWWWWWWWWWWWWWWWBBbWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW::::::::::::::::: #Bb:
+::::::::::::::::::::::::::::::::::::::::::BBb:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #Bb:
+                ::::::::::::::::::::::::::BBb::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::             #Bb 
+                                          BBb  ::                     ::   ::            ::         :                                   bBb 
+                                          BB#                                                                                          #bBb 
+           ,,    ,,,,  , ,,,,,,,,,,  ,,, BBB# , ,,,, ,,,,,,  ,,,,,, ,,, ,,,,  ,,,,,,,,,,,,,,,  ,,,,,,,,,, ,,,,,,,  ,,,   ,,     ,  ,   #bBb 
+, , ,,,, , ,, ,  ,,,,,,,,,,,,,,,,,,, ,,, BBBBBBBBBBb  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,,,,,,    ,    ,
+ ,,, ,,, ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, BBBB BBBBBBBBBBb ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,
+, ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, BBBBBBB BBBBBBBBBBBBb ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,, , ,,,,,,, ,,,,,,,,,,,,,,,,,,,,bBBBBBBBBB BBBBBBBBBBBBBBB ,, ,,,,,,,,,,,    bbbbb   ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, BBBBBBBBBB#B####BBBBBBBBBBBBBb,,,    bbBBBBBBBBBBBBBBBb,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,, ,,,,,,,,,,,,,,,,,,, BBBBBBBBB##############BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBb,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBBBBBBB###################BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,
+,, ,,,,,,,,,,,,,,,,,,,,,,,,, BBBBBBB######  ,,  ############BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,, , 
+,,,,,,,,,,,,,,,,,,,,,,,,,,,bBBBBBB#####  ,,,,,,,, ############BBBBBBBBBBBBBBBBBBBBBBBBBBBB# ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,, , ,, ,,,,,,,,,,,,,,,, BBBBBB##### ,,,,,,,,,,,,, b#########BBBBBBBBBBBBBBBBBBBBBBBBBBBB#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,      
+,,, ,,,,,,,,,,,,,,,,,,,, BBBBBB###b ,,,,,,,,,,,,,,,,,  ######BBBBBBBBBBBBBBBBBBBBBBBBB####b,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, 
+,,,,,,,,,,,,,,,,,,,,,,,BBBBBB###  ,,,,,,,,,,,,,,,,,,,, BBBBBBBBBBBBBBBBBBBBBBB############,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,, B#####  ,,,,,,,,,,,,,,,,,,,,,,bBBBBBBBBBBBBBBBBB################# ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,  ,,,,
+, ,,,,,,,,,,,,,,,,,,,,,,b##b ,,,,,,,,,,,,,,,,,,,,,,,,,BBBBBBBBBB######################## ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,  ,,,,,,,,,,,  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,b##BBBB########################### ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,  , ,,    ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,b###########################   ,##,,,,,,,,,,,,,,, ,,,,,,,,,,,,,,,,,,,,,,,,, ,, ,,,,,,
+,, ,,,, , ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ####################    ,,,,,,## ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,  
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,,,,,,,,,,,,,,,,,,  ############    ,,,,,,,,,,,, # ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,    ,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,        ,,,,,,,,,,,,,,,,,,, # ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,,,,,,,,,,,,,,,#  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,,,,,,,,,,,,,,,,,   # ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,,,,,,,,,,,, ,,, ,  ,  ,   , ,   , ,,,,,,,,,,,,, # ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,  ,,,
+,      , ,,,, ,,,,,,,,,,,,,,,,,,  ,,  ,,, ,,,,,,,,,,,,                            , ,, ,    ,, ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,    , ,,
+     , ,  ,,,,,,,,,,,,,,,,,,,,,,,,, ,      ,                                                   ,  ,    ,,,,,,,,,,,,,,, , ,, ,, ,,,  ,, ,, ,,
+  ,  ,,,, ,,,,,,,,,,,,,,,,  ,,,,, ,                                                                  ,          , ,,, ,,      ,  ,,, , ,,, ,
+     , ,,, ,,,,,, , ,,,                                                                                        ,  ,   ,            ,   ,, , 
+      ,,, ,                                                                                                         , ,,, ,   ,  ,,,        
+    ,    ,                                                                                                                    ,   ,  ,  ,   
+   ,, , ,                                                                                                                           ,       
+ ,                                                                                                                                          
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+                                                                                                                                            
+subject bbox 63 0 1437 579 count 16120
+> build · upstage/solar-mini-4-5
+I can't view images, so I'll build a silhouette debug render and analyze the horse's shape numerically. Adding a temporary debug hook:
+[0m✗ [0mEdit /tmp/opencode/horse/app.js failed
+[91m[1mError: [0mNo changes to apply: oldString and newString are identical.
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -939,5 +939,7 @@
+     updateCamera(dt);
+     updateHorse(elapsed);
+     renderer.render(scene, camera);
+   });
++
++  window.__D = { scene: scene, horse: horse, camera: camera, renderer: renderer, legs: legs, headPivot: headPivot, tail: tail };
+ })();
+\ No newline at end of file
+
+> build · upstage/solar-mini-4-5
+[0m← [0mWrite /tmp/opencode/horse/debug.js
+Created file successfully: /tmp/opencode/horse/debug.js
+> build · upstage/solar-mini-4-5
+[93m[1m! [0mretrying (attempt 2): EPROTO: The TLS handshake failed. Does the server speak TLS on this port?
+[0m← [0mWrite /tmp/opencode/horse/build.py
+Wrote file successfully: /tmp/opencode/horse/build.py
+> build · upstage/solar-mini-4-5
+[0m← [0mWrite /tmp/opencode/horse/silhouette.py
+Created file successfully: /tmp/opencode/horse/silhouette.py
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -E "KEYPOINTS|Uncaught|SyntaxError|TypeError" | head -10; echo "---"; python3 silhouette.py side.png 150
+built 685473
+[175858:175858:1202/214409.182557:INFO:CONSOLE:61] "KEYPOINTS {"nose":[-1770,311,0.948],"crown":[-1373,94,0.953],"withers":[-935,207,0.96],"rump":[-400,220,0.968],"tail":[-282,430,0.97],"hoofLF":[-859,669,0.961],"hoofRH":[-473,565,0.968]}", source: file:///tmp/opencode/horse/debug.js (61)
+---
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+######################################################################################################################################################
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('side.png').convert('RGB')
+print(im.size, im.getpixel((10,10)), im.getpixel((600,400)), im.getpixel((1190,790)))
+EOF
+(1200, 800) (152, 161, 159) (185, 196, 196) (147, 155, 154)
+[0m$ [0mcd /tmp/opencode/horse && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=800,600 --virtual-time-budget=1500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side2.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -Ei "console|uncaught|error" | grep -v "deprecated\|Sandbox\|gpu-process\|GL Driver\|fontconfig" | head -20
+[176508:176508:1202/214424.558468:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.558505:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.558521:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.558528:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.558830:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.558855:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.558869:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.558877:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.559291:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.559316:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.559333:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.559342:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.559715:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.559740:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.559754:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214424.559763:INFO:CONSOLE:112] "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. [object Object]", source: file:///tmp/opencode/horse/debug.html?view=side (112)
+[176508:176508:1202/214426.158946:INFO:CONSOLE:61] "KEYPOINTS {"nose":[-1310,224,0.948],"crown":[-1024,67,0.953],"withers":[-707,149,0.96],"rump":[-321,158,0.968],"tail":[-236,310,0.97],"hoofLF":[-653,482,0.961],"hoofRH":[-374,407,0.968]}", source: file:///tmp/opencode/horse/debug.js (61)
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+for f in ['side.png','side2.png']:
+    try:
+        im = Image.open(f).convert('RGB')
+        print(f, im.size, im.getpixel((10,10)), im.getpixel((im.width//2, im.height//2)), im.getpixel((im.width-10, im.height-10)))
+    except Exception as e:
+        print(f, e)
+EOF
+side.png (1200, 800) (152, 161, 159) (185, 196, 196) (147, 155, 154)
+side2.png (800, 600) (152, 161, 160) (185, 196, 196) (147, 155, 154)
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=800,600 --virtual-time-budget=2500 --screenshot=/tmp/opencode/horse/normal.png file:///tmp/opencode/horse/index.html 2>/dev/null; python3 - <<'EOF'
+from PIL import Image
+for f in ['normal.png']:
+    im = Image.open(f).convert('RGB')
+    print(f, im.size, im.getpixel((10,10)), im.getpixel((im.width//2, im.height//2)))
+EOF
+normal.png (800, 600) (192, 183, 163) (60, 32, 15)
+> build · upstage/solar-mini-4-5
+[0m← [0mWrite /tmp/opencode/horse/debug2.js
+Created file successfully: /tmp/opencode/horse/debug2.js
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from pathlib import Path
+html = Path('index.html').read_text()
+Path('debug2.html').write_text(html.replace('</body>', '<script src="debug2.js"></script></body>'))
+EOF
+google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=800,600 --virtual-time-budget=2500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/d2.png file:///tmp/opencode/horse/debug2.html 2>&1 | grep -E "console|Uncaught" | grep -v "deprecated\|Sandbox\|gpu-process\|GL Driver\|fontconfig\|BufferGeometry" | head -20
+python3 - <<'EOF'
+from PIL import Image
+im = Image.open('/tmp/opencode/horse/d2.png').convert('RGB')
+print('d2', im.size, im.getpixel((10,10)), im.getpixel((im.width//2, im.height//2)))
+EOF
+d2 (800, 600) (192, 183, 163) (60, 32, 15)
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -940,6 +940,9 @@
+     updateHorse(elapsed);
+     renderer.render(scene, camera);
+   });
+ 
+-  window.__D = { scene: scene, horse: horse, camera: camera, renderer: renderer, legs: legs, headPivot: headPivot, tail: tail };
++  window.__D = {
++    scene: scene, horse: horse, camera: camera, renderer: renderer,
++    legs: legs, headPivot: headPivot, tail: tail, orbit: orbit
++  };
+ })();
+\ No newline at end of file
+
+> build · upstage/solar-mini-4-5
+[0m← [0mWrite /tmp/opencode/horse/debug.js
+Wrote file successfully: /tmp/opencode/horse/debug.js
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=3000 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -E "KEYPOINTS|CAMERA|NAN_GEOMETRIES|Uncaught|LOFT_NAN" | head -20; echo "---pixels"; python3 - <<'EOF'
+from PIL import Image
+im = Image.open('side.png').convert('RGB')
+print(im.size, im.getpixel((10,10)), im.getpixel((im.width//2, im.height//2)))
+EOF
+built 685497
+[180299:180299:1202/214526.887036:INFO:CONSOLE:34] "NAN_GEOMETRIES 16", source: file:///tmp/opencode/horse/debug.js (34)
+[180299:180299:1202/214526.923179:INFO:CONSOLE:66] "KEYPOINTS {"nose":[225,294,0.974],"crown":[356,183,0.974],"withers":[512,257,0.974],"rump":[794,283,0.974],"tail":[851,465,0.974],"hoofLF":[503,568,0.974],"hoofRH":[712,547,0.975]}", source: file:///tmp/opencode/horse/debug.js (66)
+[180299:180299:1202/214526.923199:INFO:CONSOLE:67] "CAMERA [7.54,2.17,0.03]", source: file:///tmp/opencode/horse/debug.js (67)
+---pixels
+(1200, 800) (0, 0, 0) (255, 255, 255)
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && grep -c "LOFT_NAN" index.html; grep -n "neckWidths = " app.js
+1
+526:  const neckWidths = neckProfile.map(function (p) { return p[3]; });
+[0m$ [0mcd /tmp/opencode/horse && python3 silhouette.py side.png 150
+##
+                                        ########
+                                   #####################
+                               ##############################
+                           ######################################
+                        ##############################################################################
+                      ###############          #########################################################
+                      #########                    #######################################################
+                                                       ###################################################
+                                                       ####################################################
+                                                       ####################################################
+                                                        ##################################################
+                                                          ###############################################
+                                                               ###################################    ###
+                                                                                                      ###
+                                                                                                       ###
+                                                                                                       ####
+                                                                                                        ####
+                                                                                                        ###
+                                                                                                         ###
+                                                                                                         ###
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -915,9 +915,9 @@
+ 
+   /* -------------------------------- loop -------------------------------- */
+ 
+   function updateCamera(dt) {
+-    if (performance.now() - lastInteract > 3500) {
++    if (!window.__NO_AUTO && performance.now() - lastInteract > 3500) {
+       orbit.targetTheta += dt * 0.055;
+     }
+     const k = 1 - Math.pow(0.0018, dt);
+     orbit.theta += (orbit.targetTheta - orbit.theta) * k;
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/debug.js
+Index: /tmp/opencode/horse/debug.js
+===================================================================
+--- /tmp/opencode/horse/debug.js
++++ /tmp/opencode/horse/debug.js
+@@ -23,16 +23,30 @@
+     D.renderer.toneMappingExposure = 1;
+ 
+     // report any geometry with non-finite positions
+     var nanCount = 0;
++    var nanSamples = [];
+     D.scene.traverse(function (o) {
+       if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+       var a = o.geometry.attributes.position.array;
+       for (var i = 0; i < a.length; i++) {
+-        if (!isFinite(a[i])) { nanCount++; break; }
++        if (!isFinite(a[i])) {
++          nanCount++;
++          if (nanSamples.length < 20) {
++            var wp = new THREE.Vector3();
++            o.getWorldPosition(wp);
++            nanSamples.push({
++              type: o.geometry.type,
++              mat: o.material && o.material.type,
++              world: wp.toArray().map(function (n) { return +n.toFixed(2); }),
++              parent: o.parent ? (o.parent.type + ':' + (o.parent.name || '')) : null
++            });
++          }
++          break;
++        }
+       }
+     });
+-    console.log('NAN_GEOMETRIES ' + nanCount);
++    console.log('NAN_GEOMETRIES ' + nanCount + ' ' + JSON.stringify(nanSamples));
+ 
+     var target = new THREE.Vector3(0, 1.15, 0.05);
+     var views = {
+       three: [0.76, 1.38, 7.0],
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/debug.js
+Index: /tmp/opencode/horse/debug.js
+===================================================================
+--- /tmp/opencode/horse/debug.js
++++ /tmp/opencode/horse/debug.js
+@@ -1,8 +1,9 @@
+ /* Temporary silhouette debug harness — not part of the deliverable. */
+ (function () {
+   var params = new URLSearchParams(location.search);
+   var view = params.get('view') || 'three';
++  window.__NO_AUTO = true;
+ 
+   setTimeout(function () {
+     var D = window.__D;
+     if (!D) { document.title = 'NO_DEBUG_HOOK'; return; }
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -E "KEYPOINTS|CAMERA|NAN_GEOMETRIES|Uncaught|LOFT_NAN" | head -20
+built 685518
+[181463:181463:1202/214601.989774:INFO:CONSOLE:49] "NAN_GEOMETRIES 16 [{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"},{"type":"CylinderGeometry","mat":"MeshBasicMaterial","world":[null,null,null],"parent":"Group:"}]", source: file:///tmp/opencode/horse/debug.js (49)
+[181463:181463:1202/214602.023621:INFO:CONSOLE:81] "KEYPOINTS {"nose":[225,294,0.974],"crown":[356,183,0.974],"withers":[512,257,0.974],"rump":[794,283,0.974],"tail":[851,465,0.974],"hoofLF":[503,568,0.974],"hoofRH":[712,547,0.975]}", source: file:///tmp/opencode/horse/debug.js (81)
+[181463:181463:1202/214602.023636:INFO:CONSOLE:82] "CAMERA [7.54,2.17,0.05]", source: file:///tmp/opencode/horse/debug.js (82)
+> build · upstage/solar-mini-4-5
+Found the real bug: `makeLimb` passed plain arrays to `Vector3.subVectors`, producing NaN leg segments. Fixing:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -669,14 +669,16 @@
+    * Hind:  hip -> stifle -> hock -> fetlock -> coronet -> ground.
+    * ----------------------------------------------------------------------- */
+ 
+   function makeLimb(parent, a, b, r0, r1, mat, radial) {
+-    const dir = new THREE.Vector3().subVectors(b, a);
++    const A = Array.isArray(a) ? new THREE.Vector3().fromArray(a) : a;
++    const B = Array.isArray(b) ? new THREE.Vector3().fromArray(b) : b;
++    const dir = new THREE.Vector3().subVectors(B, A);
+     const len = dir.length();
+     if (len < 1e-6) return null;
+     const geo = new THREE.CylinderGeometry(r1, r0, len, radial || 18, 1, false);
+     const mesh = new THREE.Mesh(geo, mat);
+-    mesh.position.copy(a).addScaledVector(dir, 0.5);
++    mesh.position.copy(A).addScaledVector(dir, 0.5);
+     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+     parent.add(mesh);
+     return mesh;
+   }
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && for v in side three front; do google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2200 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/$v.png "file:///tmp/opencode/horse/debug.html?view=$v" 2>&1 | grep -E "NAN_GEOMETRIES|KEYPOINTS" | head -2 | sed "s/^/$v: /"; done
+built 685660
+side: [182023:182023:1202/214614.846206:INFO:CONSOLE:49] "NAN_GEOMETRIES 0 []", source: file:///tmp/opencode/horse/debug.js (49)
+side: [182023:182023:1202/214614.871750:INFO:CONSOLE:81] "KEYPOINTS {"nose":[225,294,0.974],"crown":[356,183,0.974],"withers":[512,257,0.974],"rump":[794,283,0.974],"tail":[851,465,0.974],"hoofLF":[503,568,0.974],"hoofRH":[712,547,0.975]}", source: file:///tmp/opencode/horse/debug.js (81)
+three: [182303:182303:1202/214616.223893:INFO:CONSOLE:49] "NAN_GEOMETRIES 0 []", source: file:///tmp/opencode/horse/debug.js (49)
+three: [182303:182303:1202/214616.258048:INFO:CONSOLE:81] "KEYPOINTS {"nose":[240,342,0.964],"crown":[385,180,0.966],"withers":[530,257,0.97],"rump":[731,259,0.975],"tail":[763,425,0.976],"hoofLF":[555,607,0.971],"hoofRH":[651,532,0.975]}", source: file:///tmp/opencode/horse/debug.js (81)
+front: [182581:182581:1202/214617.540574:INFO:CONSOLE:49] "NAN_GEOMETRIES 0 []", source: file:///tmp/opencode/horse/debug.js (49)
+front: [182581:182581:1202/214617.582883:INFO:CONSOLE:81] "KEYPOINTS {"nose":[587,333,0.955],"crown":[593,150,0.961],"withers":[598,246,0.967],"rump":[604,259,0.974],"tail":[605,428,0.976],"hoofLF":[643,623,0.968],"hoofRH":[563,550,0.974]}", source: file:///tmp/opencode/horse/debug.js (81)
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && echo "=== SIDE ===" && python3 silhouette.py side.png 150
+=== SIDE ===
+
+
+
+
+
+
+
+
+
+
+
+
+                                         ##
+                                        ########
+                                   #####################
+                               ##############################
+                           ######################################
+                       ###############################################################################
+                     ###############           #########################################################
+                      ########                     #######################################################
+                                                      ####################################################
+                                                       ####################################################
+                                                       ###################################################
+                                                        ##################################################
+                                                          ###############################################
+                                                               ###################################    ###
+                                                                                                      ###
+                                                                                                       ###
+                                                                                                       ####
+                                                                                                        ####
+                                                                                                        ###
+                                                                                                         ###
+                                                                                                         ###
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('side.png').convert('RGB')
+W,H = im.size
+print('size', im.size, 'corners', im.getpixel((0,0)), im.getpixel((W-1,0)), im.getpixel((0,H-1)), im.getpixel((W-1,H-1)))
+# white mask bbox and counts
+px = im.load()
+minx,miny,maxx,maxy = W,H,0,0
+count=0
+for y in range(0,H,2):
+    for x in range(0,W,2):
+        r,g,b = px[x,y]
+        if (r+g+b)/3 > 90:
+            count+=1
+            minx=min(minx,x); maxx=max(maxx,x); miny=min(miny,y); maxy=max(maxy,y)
+print('bright bbox', minx,miny,maxx,maxy, 'samples', count)
+# 100x40 mask
+cols, rows = 100, 40
+for j in range(rows):
+    line=''
+    for i in range(cols):
+        x0=int(i*W/cols); x1=max(x0+1,int((i+1)*W/cols))
+        y0=int(j*H/rows); y1=max(y0+1,int((j+1)*H/rows))
+        tot=0; n=0
+        for y in range(y0,y1,3):
+            for x in range(x0,x1,3):
+                r,g,b=px[x,y]; tot += (r+g+b)/3; n+=1
+        line += '#' if (tot/max(n,1))>90 else ' '
+    print(line.rstrip())
+EOF
+size (1200, 800) corners (0, 0, 0) (0, 0, 0) (0, 0, 0) (0, 0, 0)
+bright bbox 174 204 860 556 samples 17935
+
+
+
+
+
+
+
+
+
+
+
+                           #####
+                       ###############
+                   #######################
+                 ################################################
+               ########         #####################################
+               ###                 ####################################
+                                     ##################################
+                                     ##################################
+                                      #################################
+                                        ##############################
+                                                   #############    ##
+                                                                     #
+                                                                     ##
+                                                                     ##
+                                                                      #
+                                                                       #
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('side.png').convert('RGB')
+W,H = im.size
+px = im.load()
+# bbox from before
+x0,y0,x1,y1 = 150,180,890,590
+crop = im.crop((x0,y0,x1,y1))
+cols, rows = 120, 34
+cw, ch = (x1-x0)/cols, (y1-y0)/rows
+for j in range(rows):
+    line=''
+    for i in range(cols):
+        # block average brightness
+        tot=n=0
+        for y in range(int(y0+j*ch), int(y0+(j+1)*ch), 2):
+            for x in range(int(x0+i*cw), int(x0+(i+1)*cw), 2):
+                r,g,b = px[x,y]; tot += (r+g+b)/3; n+=1
+        line += '#' if (tot/max(n,1))>70 else ' '
+    print(line.rstrip())
+print('--- row profiles (bright px count, every 10px) ---')
+for y in range(180, 600, 20):
+    c=0
+    for x in range(150, 900):
+        r,g,b=px[x,y]
+        if (r+g+b)/3 > 90: c+=1
+    print(y, c)
+EOF
+##
+                             ##
+                           ##############
+                      ####### ##################
+                 ####################################
+              ###########################################
+          ###################################################
+       ####################### ############################################################################
+    ##################               ########################################################################
+    ############                         #######################################################################
+     #####                                   ####################################################################
+                                                #################################################################
+                                               ###################################################################
+                                               ###################################################################
+                                               ##################################################################
+                                                 ################################################################
+                                                   #############################################################
+                                                      #########################################################
+                                                               ######################################       ###
+                                                                                                             ###
+                                                                                                             ###
+                                                                                                              ###
+                                                                                                              ###
+                                                                                                              ####
+                                                                                                               ####
+                                                                                                               ###
+                                                                                                                ###
+                                                                                                                 ##
+                                                                                                                 #
+
+
+
+--- row profiles (bright px count, every 10px) ---
+180 0
+200 0
+220 11
+240 104
+260 217
+280 300
+300 546
+320 481
+340 402
+360 408
+380 403
+400 374
+420 276
+440 16
+460 17
+480 19
+500 21
+520 14
+540 7
+560 0
+580 0
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('side.png').convert('RGB')
+W,H = im.size
+px = im.load()
+def runs(y, thr=90):
+    xs=[]
+    for x in range(W):
+        r,g,b=px[x,y]
+        if (r+g+b)/3 > thr: xs.append(x)
+    out=[]; 
+    for x in xs:
+        if out and x-out[-1][-1]<=2: out[-1].append(x)
+        else: out.append([x])
+    return [(a[0],a[-1]) for a in out if len(a)>1]
+for y in [300,350,400,430,450,470,490,510,530,550,565]:
+    print(y, runs(y))
+EOF
+300 [(186, 291), (374, 813)]
+350 [(444, 848)]
+400 [(466, 839)]
+430 [(819, 834)]
+450 [(823, 839)]
+470 [(828, 846)]
+490 [(832, 845), (848, 855)]
+510 [(837, 852)]
+530 [(842, 844), (851, 856)]
+550 [(848, 849)]
+565 []
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/debug.js
+Index: /tmp/opencode/horse/debug.js
+===================================================================
+--- /tmp/opencode/horse/debug.js
++++ /tmp/opencode/horse/debug.js
+@@ -79,7 +79,28 @@
+         out[k] = [Math.round((p.x * 0.5 + 0.5) * innerWidth), Math.round((-p.y * 0.5 + 0.5) * innerHeight), +p.z.toFixed(3)];
+       });
+       console.log('KEYPOINTS ' + JSON.stringify(out));
+       console.log('CAMERA ' + JSON.stringify(D.camera.position.toArray().map(function (n) { return +n.toFixed(2); })));
++
++    var legInfo = [];
++    D.legs.forEach(function (leg, i) {
++      var box = new THREE.Box3().setFromObject(leg.root);
++      var corners = [
++        new THREE.Vector3(box.min.x, box.min.y, box.min.z),
++        new THREE.Vector3(box.max.x, box.max.y, box.max.z)
++      ];
++      var pts = corners.map(function (p) { return p.project(D.camera); });
++      legInfo.push({
++        i: i,
++        min: box.min.toArray().map(function (n) { return +n.toFixed(2); }),
++        max: box.max.toArray().map(function (n) { return +n.toFixed(2); }),
++        screen: pts.map(function (p) { return [Math.round((p.x * 0.5 + 0.5) * innerWidth), Math.round((-p.y * 0.5 + 0.5) * innerHeight)]; }),
++        visible: leg.root.visible
++      });
++    });
++    console.log('LEGS ' + JSON.stringify(legInfo));
++    var visibleWhite = 0;
++    D.scene.traverse(function (o) { if (o.isMesh && keep[o.uuid] && o.visible) visibleWhite++; });
++    console.log('VISIBLE_HORSE_MESHES ' + visibleWhite);
+     }, 1200);
+   }, 200);
+ })();
+\ No newline at end of file
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -E "LEGS|VISIBLE_HORSE|NAN_GEOMETRIES" | head -10
+built 685660
+[184014:184014:1202/214707.157363:INFO:CONSOLE:49] "NAN_GEOMETRIES 0 []", source: file:///tmp/opencode/horse/debug.js (49)
+[184014:184014:1202/214707.193927:INFO:CONSOLE:100] "LEGS [{"i":0,"min":[null,null,null],"max":[null,null,null],"screen":[[null,null],[null,null]],"visible":true},{"i":1,"min":[null,null,null],"max":[null,null,null],"screen":[[null,null],[null,null]],"visible":true},{"i":2,"min":[null,null,null],"max":[null,null,null],"screen":[[null,null],[null,null]],"visible":true},{"i":3,"min":[null,null,null],"max":[null,null,null],"screen":[[null,null],[null,null]],"visible":true}]", source: file:///tmp/opencode/horse/debug.js (100)
+[184014:184014:1202/214707.193956:INFO:CONSOLE:103] "VISIBLE_HORSE_MESHES 108", source: file:///tmp/opencode/horse/debug.js (103)
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('side.png').convert('RGB')
+W,H = im.size
+px = im.load()
+def runs(y, thr=90):
+    xs=[]
+    for x in range(W):
+        r,g,b=px[x,y]
+        if (r+g+b)/3 > thr: xs.append(x)
+    out=[]
+    for x in xs:
+        if out and x-out[-1][-1]<=2: out[-1].append(x)
+        else: out.append([x])
+    return [(a[0],a[-1]) for a in out if len(a)>1]
+print('size', im.size, 'corners', im.getpixel((0,0)), im.getpixel((W//2,H//2)))
+for y in [300,350,400,430,450,470,490,510,530,550,565]:
+    print(y, runs(y))
+EOF
+size (1200, 800) corners (0, 0, 0) (255, 255, 255)
+300 [(187, 291), (375, 813)]
+350 [(444, 848)]
+400 [(466, 839)]
+430 [(819, 834)]
+450 [(823, 839)]
+470 [(828, 846)]
+490 [(832, 845), (848, 855)]
+510 [(837, 852)]
+530 [(842, 844), (852, 856)]
+550 [(848, 849)]
+565 []
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/debug.js
+Index: /tmp/opencode/horse/debug.js
+===================================================================
+--- /tmp/opencode/horse/debug.js
++++ /tmp/opencode/horse/debug.js
+@@ -82,23 +82,37 @@
+       console.log('CAMERA ' + JSON.stringify(D.camera.position.toArray().map(function (n) { return +n.toFixed(2); })));
+ 
+     var legInfo = [];
+     D.legs.forEach(function (leg, i) {
+-      var box = new THREE.Box3().setFromObject(leg.root);
+-      var corners = [
+-        new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+-        new THREE.Vector3(box.max.x, box.max.y, box.max.z)
+-      ];
+-      var pts = corners.map(function (p) { return p.project(D.camera); });
+-      legInfo.push({
+-        i: i,
+-        min: box.min.toArray().map(function (n) { return +n.toFixed(2); }),
+-        max: box.max.toArray().map(function (n) { return +n.toFixed(2); }),
+-        screen: pts.map(function (p) { return [Math.round((p.x * 0.5 + 0.5) * innerWidth), Math.round((-p.y * 0.5 + 0.5) * innerHeight)]; }),
+-        visible: leg.root.visible
++      if (i !== 0) return;
++      var rp = new THREE.Vector3(); leg.root.getWorldPosition(rp);
++      var rs = new THREE.Vector3(); leg.root.getWorldScale(rs);
++      var rot = new THREE.Quaternion(); leg.root.getWorldQuaternion(rot);
++      var m = new THREE.Matrix4(); leg.root.updateWorldMatrix(true, false);
++      var info = {
++        rootPos: leg.root.position.toArray(),
++        worldPos: rp.toArray().map(function (n) { return +n.toFixed(2); }),
++        worldScale: rs.toArray(),
++        matrixNaN: m.elements.some(function (n) { return !isFinite(n); }),
++        children: []
++      };
++      leg.root.traverse(function (o) {
++        if (o.isMesh) {
++          var p = new THREE.Vector3(); o.getWorldPosition(p);
++          var bb = new THREE.Box3().setFromObject(o);
++          info.children.push({
++            type: o.geometry.type,
++            vis: o.visible,
++            mat: o.material.type,
++            world: p.toArray().map(function (n) { return +n.toFixed(2); }),
++            boxMin: bb.min.toArray().map(function (n) { return +n.toFixed(2); }),
++            boxMax: bb.max.toArray().map(function (n) { return +n.toFixed(2); })
++          });
++        }
+       });
++      legInfo.push(info);
+     });
+-    console.log('LEGS ' + JSON.stringify(legInfo));
++    console.log('LEG0 ' + JSON.stringify(legInfo));
+     var visibleWhite = 0;
+     D.scene.traverse(function (o) { if (o.isMesh && keep[o.uuid] && o.visible) visibleWhite++; });
+     console.log('VISIBLE_HORSE_MESHES ' + visibleWhite);
+     }, 1200);
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2000 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -E "LEG0|NAN_GEOMETRIES" | head -5
+built 685660
+[184873:184873:1202/214730.605224:INFO:CONSOLE:49] "NAN_GEOMETRIES 0 []", source: file:///tmp/opencode/horse/debug.js (49)
+[184873:184873:1202/214730.654485:INFO:CONSOLE:114] "LEG0 [{"rootPos":[null,null,null],"worldPos":[null,null,null],"worldScale":[1,1,1],"matrixNaN":false,"children":[{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]}]}]", source: file:///tmp/opencode/horse/debug.js (114)
+> build · upstage/solar-mini-4-5
+[0m✗ [0mEdit /tmp/opencode/horse/app.js failed
+[91m[1mError: [0mCould not find oldString in /tmp/opencode/horse/app.js. It must match exactly, including whitespace and indentation.
+
+The closest lines in the file:
+694:     const root = new THREE.Group();
+695:     root.position.copy(rootPos);
+696:     horse.add(root);
+> build · upstage/solar-mini-4-5
+[0m✗ [0mEdit /tmp/opencode/horse/app.js failed
+[91m[1mError: [0mCould not find oldString in /tmp/opencode/horse/app.js. It must match exactly, including whitespace and indentation.
+
+The closest lines in the file:
+694:     const root = new THREE.Group();
+695:     root.position.copy(rootPos);
+696:     horse.add(root);
+> build · upstage/solar-mini-4-5
+[0m✗ [0mEdit /tmp/opencode/horse/app.js failed
+[91m[1mError: [0mCould not find oldString in /tmp/opencode/horse/app.js. It must match exactly, including whitespace and indentation.
+
+The closest lines in the file:
+695:     root.position.copy(rootPos);
+696:     horse.add(root);
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && sed -n '690,700p' app.js | cat -A
+return m;$
+  }$
+$
+  function createLeg(kind, rootPos, phase) {$
+    const root = new THREE.Group();$
+    root.position.copy(rootPos);$
+    horse.add(root);$
+$
+    const isFront = kind === 'front';$
+    const J = isFront ? {$
+      elbow:    [0, -0.40, 0.03],$
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -693,8 +693,9 @@
+   function createLeg(kind, rootPos, phase) {
+     const root = new THREE.Group();
+     root.position.copy(rootPos);
+     horse.add(root);
++    console.log('LEGCREATE ' + kind + ' ' + JSON.stringify(rootPos) + ' -> ' + JSON.stringify(root.position.toArray()));
+ 
+     const isFront = kind === 'front';
+     const J = isFront ? {
+       elbow:    [0, -0.40, 0.03],
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=1800 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -E "LEGCREATE|LEG0|LEG " | head -8
+built 685781
+[187554:187554:1202/214758.955591:INFO:CONSOLE:812] "LEGCREATE front [0.21,1.5,0.55] -> [null,null,null]", source: file:///tmp/opencode/horse/debug.html?view=side (812)
+[187554:187554:1202/214758.956302:INFO:CONSOLE:812] "LEGCREATE hind [0.22,1.41,-0.72] -> [null,null,null]", source: file:///tmp/opencode/horse/debug.html?view=side (812)
+[187554:187554:1202/214758.956872:INFO:CONSOLE:812] "LEGCREATE hind [-0.22,1.41,-0.72] -> [null,null,null]", source: file:///tmp/opencode/horse/debug.html?view=side (812)
+[187554:187554:1202/214758.957304:INFO:CONSOLE:812] "LEGCREATE front [-0.21,1.5,0.55] -> [null,null,null]", source: file:///tmp/opencode/horse/debug.html?view=side (812)
+[187554:187554:1202/214759.727705:INFO:CONSOLE:114] "LEG0 [{"rootPos":[null,null,null],"worldPos":[null,null,null],"worldScale":[1,1,1],"matrixNaN":false,"children":[{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[null,null,null],"boxMin":[null,null,null],"boxMax":[null,null,null]}]}]", source: file:///tmp/opencode/horse/debug.js (114)
+> build · upstage/solar-mini-4-5
+Another real bug: `Vector3.copy()` doesn't accept arrays. The leg roots were NaN. Fixing:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -691,11 +691,10 @@
+   }
+ 
+   function createLeg(kind, rootPos, phase) {
+     const root = new THREE.Group();
+-    root.position.copy(rootPos);
++    root.position.fromArray(rootPos);
+     horse.add(root);
+-    console.log('LEGCREATE ' + kind + ' ' + JSON.stringify(rootPos) + ' -> ' + JSON.stringify(root.position.toArray()));
+ 
+     const isFront = kind === 'front';
+     const J = isFront ? {
+       elbow:    [0, -0.40, 0.03],
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2200 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -E "NAN_GEOMETRIES|LEG0" | head -3; echo "==="; python3 - <<'EOF'
+from PIL import Image
+im = Image.open('side.png').convert('RGB')
+W,H = im.size
+px = im.load()
+minx,miny,maxx,maxy = W,H,0,0; count=0
+for y in range(H):
+    for x in range(W):
+        r,g,b=px[x,y]
+        if (r+g+b)/3 > 90:
+            count+=1; minx=min(minx,x); maxx=max(maxx,x); miny=min(miny,y); maxy=max(maxy,y)
+print('bbox', minx,miny,maxx,maxy, 'count', count)
+def runs(y, thr=90):
+    xs=[]
+    for x in range(W):
+        r,g,b=px[x,y]
+        if (r+g+b)/3 > thr: xs.append(x)
+    out=[]
+    for x in xs:
+        if out and x-out[-1][-1]<=2: out[-1].append(x)
+        else: out.append([x])
+    return [(a[0],a[-1]) for a in out if len(a)>1]
+for y in [300,400,450,480,500,520,540,555]:
+    print(y, runs(y))
+EOF
+built 685665
+[188258:188258:1202/214809.562334:INFO:CONSOLE:49] "NAN_GEOMETRIES 0 []", source: file:///tmp/opencode/horse/debug.js (49)
+[188258:188258:1202/214809.588887:INFO:CONSOLE:114] "LEG0 [{"rootPos":[0.21,1.5,0.55],"worldPos":[0.2,1.51,0.55],"worldScale":[1,1,1],"matrixNaN":false,"children":[{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.22,-1.02,0.49],"boxMin":[0.17,-1.08,0.44],"boxMax":[0.26,-0.96,0.54]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.22,-1.13,0.48],"boxMin":[0.16,-1.19,0.39],"boxMax":[0.27,-1.07,0.57]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.07,0.59],"boxMin":[0.16,-0.17,0.51],"boxMax":[0.26,0.32,0.68]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.91,0.59],"boxMin":[0.13,0.71,0.51],"boxMax":[0.28,1.11,0.67]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.2,1.31,0.56],"boxMin":[0.09,1.1,0.43],"boxMax":[0.32,1.52,0.7]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.2,1.11,0.58],"boxMin":[0.13,1.03,0.51],"boxMax":[0.28,1.19,0.66]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.71,0.61],"boxMin":[0.15,0.65,0.55],"boxMax":[0.26,0.77,0.67]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.23,0.62],"boxMin":[0.16,0.18,0.57],"boxMax":[0.25,0.27,0.66]}]}]", source: file:///tmp/opencode/horse/debug.js (114)
+===
+bbox 173 201 860 799 count 88480
+300 [(186, 291), (374, 813)]
+400 [(466, 839)]
+450 [(467, 509), (687, 752), (823, 839)]
+480 [(464, 506), (701, 769), (830, 850)]
+500 [(460, 480), (711, 742), (750, 779), (834, 849), (852, 857)]
+520 [(720, 745), (840, 856)]
+540 [(845, 847), (851, 852), (857, 858)]
+555 [(493, 499), (849, 851)]
+> build · upstage/solar-mini-4-5
+Found the leg rig bug: nested pivots were using root-relative offsets, pushing the cannon/hooves underground. Fixing the pivot offsets:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -714,10 +714,20 @@
+     const jointB = isFront ? 'knee' : 'hock';
+     const kneeSign = isFront ? 1 : -1;
+ 
+     const pivotA = new THREE.Group(); pivotA.position.fromArray(J[jointA]);
+-    const pivotB = new THREE.Group(); pivotB.position.fromArray(J[jointB]);
+-    const pivotF = new THREE.Group(); pivotF.position.fromArray(J.fetlock);
++    const pivotB = new THREE.Group();
++    pivotB.position.fromArray([
++      J[jointB][0] - J[jointA][0],
++      J[jointB][1] - J[jointA][1],
++      J[jointB][2] - J[jointA][2]
++    ]);
++    const pivotF = new THREE.Group();
++    pivotF.position.fromArray([
++      J.fetlock[0] - J[jointB][0],
++      J.fetlock[1] - J[jointB][1],
++      J.fetlock[2] - J[jointB][2]
++    ]);
+     root.add(pivotA);
+     pivotA.add(pivotB);
+     pivotB.add(pivotF);
+ 
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2200 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/side.png "file:///tmp/opencode/horse/debug.html?view=side" 2>&1 | grep -E "LEG0|NAN_GEOM" | head -2 | cut -c1-1200
+built 685877
+[188672:188672:1202/214835.547731:INFO:CONSOLE:49] "NAN_GEOMETRIES 0 []", source: file:///tmp/opencode/horse/debug.js (49)
+[188672:188672:1202/214835.575021:INFO:CONSOLE:114] "LEG0 [{"rootPos":[0.21,1.5,0.55],"worldPos":[0.2,1.51,0.55],"worldScale":[1,1,1],"matrixNaN":false,"children":[{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.18,0.53],"boxMin":[0.17,0.12,0.48],"boxMax":[0.25,0.24,0.58]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.07,0.52],"boxMin":[0.15,0.01,0.42],"boxMax":[0.27,0.13,0.61]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.47,0.57],"boxMin":[0.16,0.23,0.48],"boxMax":[0.26,0.72,0.65]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.91,0.59],"boxMin":[0.13,0.71,0.51],"boxMax":[0.28,1.11,0.67]},{"type":"CylinderGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.2,1.31,0.56],"boxMin":[0.09,1.1,0.43],"boxMax":[0.32,1.52,0.7]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.2,1.11,0.58],"boxMin":[0.13,1.03,0.51],"boxMax":[0.28,1.19,0.66]},{"type":"SphereGeometry","vis":true,"mat":"MeshBasicMaterial","world":[0.21,0.71,0.61],"boxMin":[0.15,0.65,0.55],"boxMax":[0.26,0.77,0.67]},{"type":"SphereGeometry","vis":true,"mat":"MeshBas
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('side.png').convert('RGB')
+W,H = im.size
+px = im.load()
+def runs(y, thr=90):
+    xs=[]
+    for x in range(W):
+        r,g,b=px[x,y]
+        if (r+g+b)/3 > thr: xs.append(x)
+    out=[]
+    for x in xs:
+        if out and x-out[-1][-1]<=2: out[-1].append(x)
+        else: out.append([x])
+    return [(a[0],a[-1]) for a in out if len(a)>1]
+for y in [300,350,400,430,450,470,490,510,530,550,565]:
+    print(y, runs(y))
+# ascii of bbox
+minx,miny,maxx,maxy=150,180,900,600
+cols,rows=140,36
+cw,ch=(maxx-minx)/cols,(maxy-miny)/rows
+for j in range(rows):
+    line=''
+    for i in range(cols):
+        tot=n=0
+        for y in range(int(miny+j*ch), int(miny+(j+1)*ch), 2):
+            for x in range(int(minx+i*cw), int(minx+(i+1)*cw), 2):
+                r,g,b=px[x,y]; tot+=(r+g+b)/3; n+=1
+        line += '#' if (tot/max(n,1))>70 else ' '
+    print(line.rstrip())
+EOF
+300 [(187, 291), (375, 813)]
+350 [(444, 848)]
+400 [(459, 839)]
+430 [(451, 479), (486, 511), (702, 753), (819, 834)]
+450 [(446, 471), (487, 509), (697, 752), (823, 839)]
+470 [(440, 463), (487, 507), (707, 763), (828, 846)]
+490 [(433, 458), (488, 507), (721, 775), (832, 845), (848, 855)]
+510 [(447, 470), (491, 509), (734, 778), (837, 852)]
+530 [(461, 482), (494, 511), (741, 773), (842, 844), (852, 856)]
+550 [(475, 494), (497, 512), (734, 769), (848, 849)]
+565 [(485, 514), (729, 765)]
+
+
+                                  ##
+                                 ###
+                                ##############
+                          ######## ###################
+                     ############# #########################
+                 ################################################
+             ########################################################
+         ###############################################################################################################
+      ######################             ####################################################################################
+    #################                         #################################################################################
+     #########                                    ################################################################################
+                                                      #############################################################################
+                                                       ############################################################################
+                                                      #############################################################################
+                                                      #############################################################################
+                                                       ###########################################################################
+                                                         #########################################################################
+                                                         #######################################################################
+                                                         ################################################################   ####
+                                                        ###### #####                                   ########## ##         ###
+                                                        #####  #####                                  ##########             ####
+                                                       #####   #####                                  ###########             ###
+                                                      #####    ####                                    ############           ####
+                                                      #####    ####                                      ###########           ####
+                                                     #####     ####                                       ###########          #####
+                                                      #####    ####                                         ##########          ####
+                                                        ####    ####                                         #########          ###
+                                                         #####  ####                                          #######            ###
+                                                           #### ####                                          #######            ###
+                                                            ########                                         #######              #
+                                                              ######                                        ########
+                                                 ##            ######                                       #######
+                                                ###             #####                                      ########
+                                                                 ######                                   ####  ####
+> build · upstage/solar-mini-4-5
+The legs are now correctly posed. Let me check the full-color 3/4 render:
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py >/dev/null && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=4000 --screenshot=/tmp/opencode/horse/normal.png file:///tmp/opencode/horse/index.html 2>/dev/null; python3 - <<'EOF'
+from PIL import Image
+im = Image.open('normal.png').convert('RGB')
+W,H = im.size
+px = im.load()
+def cls(r,g,b):
+    lum = 0.2126*r+0.7152*g+0.0722*b
+    if lum < 55: return '#'
+    if r-b > 30 and r-g > 16 and g-b > 8:
+        return 'B'
+    if r-b > 18 and r-g > 8:
+        return 'b'
+    if g > r + 3 and g > b + 8:
+        return ','
+    if b > r - 6 and b > g - 12:
+        return '.'
+    if lum > 190:
+        return 'W'
+    return ' '
+cols, rows = 140, 50
+for j in range(rows):
+    line=''
+    for i in range(cols):
+        x0=int(i*W/cols); x1=max(x0+1,int((i+1)*W/cols))
+        y0=int(j*H/rows); y1=max(y0+1,int((j+1)*H/rows))
+        tot=[0,0,0]; n=0
+        for y in range(y0,y1,3):
+            for x in range(x0,x1,3):
+                r,g,b=px[x,y]; tot[0]+=r; tot[1]+=g; tot[2]+=b; n+=1
+        line += cls(*[round(t/n) for t in tot])
+    print(line.rstrip())
+EOF
+bbb b bbb bbbbbbbbbbbbbbbbbbbWbbb  ######################  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb #########
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ###################, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,########
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ,,,,###########,,,,, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb########
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,,,,,,,,,,,,,,,,,,## bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ######
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,################# bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  ###
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb###############  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBB   #######  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#
+    WWWWWWbbWWbWWbWbbbWWWWWbbbbbWbWWWbWBBbbbbWbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbWbWWbbbbWbWbWWbWbbbWWbWWbbbWWbbWWW  #
+                    WWWWWWWWWWWWWWWWWWWBBbWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW                    #
+                                       BBb                                                                                                 #
+     , , ,,  ,,,,  ,,,,,, ,,,,,,,,,,,, BB#b,,,,,,,,,, , ,,,, ,,,,,,,,,,,,,,,, ,,,,,,,,,,,,,,,,,,,,, , ,, ,,,,,,,,,,  , , ,,,,,, ,, ,     ,bB
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BB#B ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, #B
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBBbBBBBBbb  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, bBBBBBB BBBBBBBBBBBBb ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, bBBBBBBBBBBbBBBBBBBBBBBBBBB  ,,,,,,,,,,,,,,,           ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,, bBBBBBBBBBB###B#####BBBBBBBBBBBBBb     bbbBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,, BBBBBBBBB###################BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,bBBBBBBBB#####b  ,,   ############BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,, bBBBBBB#####  ,,,,,,,,,,,  ############BBBBBBBBBBBBBBBBBBBBBBBBBBBBB# ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,, BBBBBBB###b  ,,,,,,,,,,,,,,,,,, #######BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,, BB#####  ,,,,,,,,,,,,,,,,,,,,,,, #BBBBBBBBBBB#BBBBBBBB#BB########BBB##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,, ####,,,,,,,,,,,,,,,,,,,,,,,,,,,b#BBBBBBBBBB##BB#################BB#b,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ##BBBBBBBBB###################BBB## ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,b#####BBBB###################BBBBB##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, #####BBB#########   ##B#B,bBBBBB  # ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, #B# bBBBb  ,,,,,,,,, ####bb#BB#B,,# ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, BB#,BBB#,,,,,,,,,,,,, ####  #### , #,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BB# BBBb,,,,,,,,,,,,,,, ##B  ###b, #,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#B#bBBB ,,,,,,,,,,,,,,,, ## ,b##B,,  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,,,,,BBBBBBb,,,,,,,, ,,,, , , # ,,,b## ,  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,         B#BBBB           ,,,,,,, #    ##       , ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,                    #####           ,,,,,,,##,,, ##             ,   , ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,                          ## ###           ,,,,, ##,,,##                     ,  , ,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,, ,        ,                          ,##, ###               ,##,, ##                        ,  ,       ,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,, ,,,,,  , , ,                                ,##    ##,              ##   #                                 ,,,, ,,,,,,,,,,,,,,,,,
+,,,,,,,,,,, ,,, ,  ,                                   ,##  ,, ##                   #                                  ,  , ,,,,,,,,,,,,,,,,
+,,,,,,,,   ,,,                                          ## ,,,  ##                  #                                        ,, , ,,,,,,,,,,
+,,,,,, ,                                                 ##     ###                                                                 , ,,,,,,
+,,  ,,     ,                                            ###     ###                                                                    ,,,,
+,  ,  , ,                                                                                                                        ,   ,,,,, ,
+,,,,                                                                                                                                ,    ,
+,,, ,                                                                                                                                    ,,,
+,,,  ,                                                                                                                                  ,,,,
+,,   ,  ,                                                                                                                               ,,
+,,, ,,                                                                                                                                  ,,
+,    ,
+,,,,,,,                                                                                                                              , , ,
+ ,,   ,                                                                                                                              ,    ,
+> build · upstage/solar-mini-4-5
+[0m← [0mWrite /tmp/opencode/horse/autoascii.py
+Created file successfully: /tmp/opencode/horse/autoascii.py
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && for v in three front; do google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2200 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/$v.png "file:///tmp/opencode/horse/debug.html?view=$v" 2>/dev/null; echo "===== $v ====="; python3 autoascii.py $v.png 130; done
+===== three =====
+bbox 34 34 782 656 count 22784
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                        #  #
+                                                       ## ##
+                                                      ### #############
+                                                    ######## ################
+                                                ############# ####################
+                                             #########################################                     ################
+                                          ###############################################   #################################
+                                       ########################################################################################
+                                     ###########################################################################################
+                                  #####################          ###############################################################
+                                ###################                  ###########################################################
+                             #################                           #######################################################
+                            ###############                                ####################################################
+                              #########                                   ####################################################
+                              #####                                       ###################################################
+                                                                          ###################################################
+                                                                           ##################################################
+                                                                           ####################################  #############
+                                                                           #########################    #######  ########  ###
+                                                                           ######  ######                ####### ########  ####
+                                                                            #####  #####                  ####### #######   ###
+                                                                            ##### ######                    #####  #######  ###
+                                                                            ##### #####                      #####   #####   ##
+                                                                            #### ######                       ####    #####  ##
+                                                                            #### #####                        ###     #####    #
+                                                                            #### #####                       ####     ####
+                                                                            #########                        ####     ####
+                                                                             #########                       ###     ####
+                                                                             #### #####                     ####     ###
+                                                                             ####   ####                     ###     ###
+                                                                             ####    ####                    ####   ###
+                                                                              ###     ####                   ####   ###
+                                                                              ###      ####                        #####
+                                                                             ####       ####                       #####
+                                                                              ####       #####
+                                                                             ######      ######
+                                                                             ######      #####
+
+===== front =====
+bbox 516 162 678 696 count 11087
+
+
+
+
+                                                 #                    #
+                                                 ##                   #
+                                                 ##                   ##
+                                                ####                 ###
+                                               #####                 ####
+                                               #####                 #####
+                                              ######                 ######
+                                             #######                 ######
+                                             #######                 ######
+                                             #######                 #######
+                                            ########                 ########
+                                           #########                 ########
+                                          ##########                 #########
+                                          ##########                 #########
+                                          ##########         ##      ##########
+                                         ###########             ## ###########
+                                        ########################################
+                                        ########################################
+                                              ################################
+                                             ############################### ##
+                                           ################################### #
+                                          ##################################### ##
+                                         ####################################### ##
+                                        ######################################### ##
+                                       ##############################################
+                                      ############################################ ###
+                                      #################################################
+                                     ############################################## ####
+                                    ############################################### ####
+                                    ############################################### #####
+                                   ################################################ #####
+                                   #######################################################
+                                   ########################################################
+                                   ########################################################
+                                  ##########################################################
+                                 ###########################################################
+                                 ############################################################
+                                 ############################################################
+                                 ############################################################
+                                 ###############################################################
+                                 ##################################################################
+                                 ####################################################################
+                                 ######################################################################
+                                 #######################################################################
+                                ##########################################################################
+                              #############################################################################
+                            #################################################################################
+                           ###################################################################################
+                          #####################################################################################
+                         #######################################################################################
+                        ########################################################################################
+                       ##########################################################################################
+                     #############################################################################################
+                    ##############################################################################################
+                   ################################################################################################
+                   ####################################################################################################
+                 #########################################################################################################
+              ##############################################################################################################
+              ##############################################################################################################
+            ################################################################################################################
+         ##################################################################################################################
+          #################################################################################################################
+          #################################################################################################################
+          ################################################################################################################
+          ################################################################################################################
+          ################################################################################################################
+          ###############################################################################################################
+          ###############################################################################################################
+           ##############################################################################################################
+           ##############################################################################################################
+           ##############################################################################################################
+            ############################################################################################################
+            ############################################################################################################
+            ############################################################################################################
+            ###########################################################################################################
+            ###########################################################################################################
+            ###########################################################################################################
+            ###########################################################################################################
+             ##########################################################################################################
+             ##########################################################################################################
+             #########################################################################################################
+              ########################################################################################################
+              ########################################################################################################
+              #######################################################################################################
+              #######################################################################################################
+              #######################################################################################################
+              #######################################################################################################
+               ######################################################################################################
+               ######################################################################################################
+               #####################################################################################################
+                ####################################################################################################
+                ####################################################################################################
+                ####################################################################################################
+                ##################################################################    #############################
+                 ###################################    ##########################    #############################
+                 ###################################              ### # ##########    ############################
+                 ###################################              ### # ##########    ############################
+                 ###################################              ### ######## ####    ###########################
+                 ##################################               ### ######## ####    ###########################
+                 ##################################              #### ######## ####    ###########################
+                 ##################################              #### ## ##### #####    #########################
+                  ################################               ####  # ##### #####    #########################
+                  ################################               # #   #  #### #####     ########################
+                  ################################               # #      ####  ####     ########################
+                  ###############################                # #    #  ###  ####     #######################
+                  ###############################                  #    #  ###  ####     #######################
+                  ###############################                  #    #  # #   ####    #######################
+                   ##############################                  #    #  ####  ####     ######################
+                   ##############################                  #    #  ####    ##     ######################
+                   ##############################                  #    ## ####   ####    ######################
+                   #############################                   #    ## ####   # ##     #####################
+                   #############################                   #     # ####   # ##     #####################
+                   #############################                  ##      #####   ####     #####################
+                   #############################                  ##      # ###    ###     #####################
+                   ############################                   #       # ###    # ##    #####################
+                   ############################                             ###      ##    #####################
+                   ############################                             # #      #     #####################
+                   ############################                               #     #      #####################
+                   ############################                                     # #    #####################
+                    ###########################                                     # #    ####################
+                    ###########################                                       #    ####################
+                    ###########################                                             ###################
+                    ###########################                                             ###################
+                    ###########################                                             ###################
+                    ##########################                                              ###################
+                    ##########################                                             ####################
+                    ##########################                                             #####################
+                     #########################                                              ###################
+                     #########################                                              ###################
+                     #########################                                               #################
+                     #########################                                               #################
+                     #########################                                               #################
+                     ########################                                                #################
+                     ########################                                                #################
+                     ########################                                                #################
+                     ########################                                                #################
+                     ########################                                                #################
+                     ########################                                                #################
+                     ########################                                                #################
+                      #######################                                                #################
+                      #######################                                                ################
+                      ########################                                               ################
+                      ########################                                               ################
+                      ########################                                               ################
+                      ########################                                               ################
+                      ########################                                               ################
+                       ########################                                               ##############
+                       ########################                                               ##############
+                       ########################                                               ##############
+                       ########################                                              ###############
+                       ########################                                              ###############
+                       #########################                                             ###############
+                       ########################                                              ###############
+                        ######################                                               ###############
+                        ##################                                                   ################
+                        ##############                                                      #################
+                        ##############                                                       ###############
+                        ##############                                                        #############
+                        ##############                                                        #############
+                        ##############                                                        ##############
+                        ##############                                                        ##############
+                        #############                                                        ###############
+                        #############                                                        ###############
+                       ###############                                                       ################
+                       ###############                                                       ################
+                       ###############                                                      ##################
+                        ##############                                                      ##################
+                        ##############                                                      ##################
+                        ##############                                                     ###################
+                        ##############                                                     ###################
+                        ##############                                                     ###################
+                        ##############                                                      ##################
+                       ################                                                      ################
+                       ################                                                        ############
+                       #################                                                          #####
+                      ##################
+                      ##################
+                      ##################
+                     ###################
+                     ####################
+                     ###################
+                       ################
+                          #########
+> build · upstage/solar-mini-4-5
+The structure is now correct. Let me verify the full-color render's palette, lighting, and shadows:
+[0m$ [0mcd /tmp/opencode/horse && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=4000 --screenshot=/tmp/opencode/horse/normal.png file:///tmp/opencode/horse/index.html 2>/dev/null; python3 - <<'EOF'
+from PIL import Image
+im = Image.open('normal.png').convert('RGB')
+W,H = im.size
+px = im.load()
+pts = {
+ 'sky_tl':(150,120), 'sky_top':(600,80), 'sky_mid':(200,300),
+ 'head':(360,270), 'neck':(430,330), 'body':(520,320), 'rump':(700,320),
+ 'leg_front':(560,520), 'leg_hind':(650,560), 'ground_near':(600,700),
+ 'ground_mid':(900,500), 'ground_far':(300,600), 'shadow?':(600,620),
+ 'tail':(760,440)
+}
+for k,(x,y) in pts.items():
+    print(k, (x,y), px[x,y])
+# average of a patch
+def patch(x0,y0,x1,y1):
+    n=0; s=[0,0,0]
+    for y in range(y0,y1,3):
+        for x in range(x0,x1,3):
+            r,g,b=px[x,y]; s[0]+=r; s[1]+=g; s[2]+=b; n+=1
+    return tuple(round(v/n) for v in s)
+print('body patch', patch(480,280,620,380))
+print('head patch', patch(330,230,430,330))
+print('ground near patch', patch(450,620,750,740))
+print('ground far patch', patch(200,450,400,540))
+print('sky patch', patch(100,60,300,180))
+EOF
+sky_tl (150, 120) (193, 180, 155)
+sky_top (600, 80) (215, 201, 175)
+sky_mid (200, 300) (148, 155, 113)
+head (360, 270) (97, 57, 34)
+neck (430, 330) (29, 14, 4)
+body (520, 320) (84, 48, 27)
+rump (700, 320) (97, 59, 38)
+leg_front (560, 520) (149, 150, 109)
+leg_hind (650, 560) (112, 119, 86)
+ground_near (600, 700) (131, 130, 93)
+ground_mid (900, 500) (133, 141, 97)
+ground_far (300, 600) (128, 131, 92)
+shadow? (600, 620) (153, 150, 112)
+tail (760, 440) (34, 24, 17)
+body patch (95, 59, 38)
+head patch (90, 66, 43)
+ground near patch (130, 128, 94)
+ground far patch (136, 143, 101)
+sky patch (201, 191, 167)
+> build · upstage/solar-mini-4-5
+The structure is solid. Now some final aesthetic calibration — camera height, contact shadow, sun angle, and tree placement:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -116,9 +116,9 @@
+ 
+   /* ------------------------------- lights ------------------------------- */
+ 
+   const sunLight = new THREE.DirectionalLight(0xfff0d6, 2.65);
+-  sunLight.position.set(6.5, 9.5, 5.5);
++  sunLight.position.set(7.5, 8.5, 3.0);
+   sunLight.target.position.set(0, 0.8, 0);
+   sunLight.castShadow = true;
+   sunLight.shadow.mapSize.set(2048, 2048);
+   sunLight.shadow.camera.left = -7;
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -260,8 +260,35 @@
+   }
+   const dustTexture = new THREE.CanvasTexture(dustCanvas);
+   dustTexture.colorSpace = THREE.SRGBColorSpace;
+ 
++  // soft contact shadow keeps the hooves grounded
++  const shadowCanvas = document.createElement('canvas');
++  shadowCanvas.width = shadowCanvas.height = 256;
++  {
++    const ctx = shadowCanvas.getContext('2d');
++    const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
++    g.addColorStop(0.0, 'rgba(0,0,0,0.55)');
++    g.addColorStop(0.45, 'rgba(0,0,0,0.30)');
++    g.addColorStop(0.75, 'rgba(0,0,0,0.10)');
++    g.addColorStop(1.0, 'rgba(0,0,0,0)');
++    ctx.fillStyle = g;
++    ctx.fillRect(0, 0, 256, 256);
++  }
++  const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
++  const contactShadow = new THREE.Mesh(
++    new THREE.PlaneGeometry(4.4, 3.2),
++    new THREE.MeshBasicMaterial({
++      map: shadowTexture,
++      transparent: true,
++      depthWrite: false,
++      opacity: 0.85
++    })
++  );
++  contactShadow.rotation.x = -Math.PI / 2;
++  contactShadow.position.set(0, 0.014, -0.05);
++  scene.add(contactShadow);
++
+   /* ------------------------------- ground ------------------------------- */
+ 
+   const ground = new THREE.Mesh(
+     new THREE.PlaneGeometry(320, 320),
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -884,13 +884,13 @@
+   /* ------------------------------- camera ------------------------------- */
+ 
+   const orbit = {
+     theta: 0.78,
+-    phi: 1.38,
+-    radius: 6.9,
++    phi: 1.29,
++    radius: 7.0,
+     targetTheta: 0.78,
+-    targetPhi: 1.38,
+-    targetRadius: 6.9
++    targetPhi: 1.29,
++    targetRadius: 7.0
+   };
+   const lookTarget = new THREE.Vector3(0, 1.18, 0.05);
+   const pointers = new Map();
+   let pinchStart = 0;
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -354,10 +354,10 @@
+   addTree(-19, -12, 1.25);
+   addTree(17, -16, 1.05);
+   addTree(-23, 9, 1.45);
+   addTree(21, 12, 1.15);
+-  addTree(-9, -27, 1.6);
+-  addTree(13, -26, 1.35);
++  addTree(-30, -20, 1.5);
++  addTree(30, -18, 1.3);
+   addTree(-31, 3, 1.2);
+ 
+   const bushMat = new THREE.MeshStandardMaterial({ color: 0x55613f, roughness: 1.0 });
+   [[-5.5, 3.8, 0.55], [5.2, 4.4, 0.45], [-7.5, -2.2, 0.38], [7.0, -3.4, 0.5]].forEach(function (b) {
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from pathlib import Path
+p = Path('debug.js')
+s = p.read_text()
+s = s.replace("three: [0.76, 1.38, 7.0]", "three: [0.76, 1.29, 7.0]")
+s = s.replace("front: [0.02, 1.44, 6.6]", "front: [0.02, 1.36, 6.6]")
+s = s.replace("side:  [1.5708, 1.44, 7.6]", "side:  [1.5708, 1.38, 7.6]")
+p.write_text(s)
+EOF
+python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=4000 --screenshot=/tmp/opencode/horse/normal.png file:///tmp/opencode/horse/index.html 2>/dev/null; python3 - <<'EOF'
+from PIL import Image
+im = Image.open('normal.png').convert('RGB')
+W,H = im.size
+px = im.load()
+def patch(x0,y0,x1,y1):
+    n=0; s=[0,0,0]
+    for y in range(y0,y1,2):
+        for x in range(x0,x1,2):
+            r,g,b=px[x,y]; s[0]+=r; s[1]+=g; s[2]+=b; n+=1
+    return tuple(round(v/n) for v in s)
+print('sky top', patch(100,60,400,200))
+print('sky high', patch(600,40,900,160))
+print('ground near', patch(200,650,500,760))
+print('ground near2', patch(750,650,1100,760))
+print('ground mid', patch(150,450,350,560))
+print('horse body', patch(450,260,650,380))
+print('horse head', patch(300,220,430,330))
+print('legs?', patch(500,450,720,620))
+print('center', px[600,400])
+EOF
+built 686797
+sky top (133, 137, 101)
+sky high (150, 155, 119)
+ground near (121, 121, 86)
+ground near2 (116, 116, 83)
+ground mid (135, 140, 99)
+horse body (103, 72, 48)
+horse head (109, 88, 60)
+legs? (109, 106, 76)
+center (73, 40, 21)
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('normal.png').convert('RGB')
+W,H = im.size
+px = im.load()
+def patch(x0,y0,x1,y1):
+    n=0; s=[0,0,0]
+    for y in range(y0,y1,2):
+        for x in range(x0,x1,2):
+            r,g,b=px[x,y]; s[0]+=r; s[1]+=g; s[2]+=b; n+=1
+    return tuple(round(v/n) for v in s)
+print('bands:')
+for name,(y0,y1) in {'top':(0,180),'upper-mid':(180,360),'mid':(360,520),'low':(520,680),'bottom':(680,800)}.items():
+    print(name, patch(0,y0,W,y1))
+print('corners', px[5,5], px[W-6,5], px[5,H-6], px[W-6,H-6])
+def cls(r,g,b):
+    lum=0.2126*r+0.7152*g+0.0722*b
+    if lum<55: return '#'
+    if r-b>32 and r-g>14: return 'B'
+    if g>r+4 and g>b+10 and lum<150: return 'T'
+    if g>r+2 and g>b+6: return ','
+    if r>b+18 and r-g<14 and lum>150: return 'h'
+    if lum>185: return '.'
+    return ' '
+cols,rows=120,48
+for j in range(rows):
+    line=''
+    for i in range(cols):
+        x0=int(i*W/cols); x1=max(x0+1,int((i+1)*W/cols))
+        y0=int(j*H/rows); y1=max(y0+1,int((j+1)*H/rows))
+        tot=[0,0,0]; n=0
+        for y in range(y0,y1,3):
+            for x in range(x0,x1,3):
+                r,g,b=px[x,y]; tot[0]+=r; tot[1]+=g; tot[2]+=b; n+=1
+        line += cls(*[round(v/n) for v in tot])
+    print(line.rstrip())
+EOF
+bands:
+top (153, 155, 123)
+upper-mid (125, 123, 86)
+mid (121, 121, 84)
+low (118, 119, 85)
+bottom (115, 116, 82)
+corners (182, 174, 156) (182, 174, 156) (114, 119, 84) (100, 102, 70)
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#B hh    hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#B hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#B hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#B hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+               ,    ,,,  , ,hh,h #B hh,h,,,h,hh,,,,h,hh,,h,,,,hhh,,,h,h,h,h,h,,h,hh,,,,,,,,hh,  , ,,
+,,,,,,T,,,,,,,,,,,,TT,,TTTTTTTTTT#B ,TTTTTTT,,TT,,,,TTTTT,,,,TT,,,TTTTTTT,,,TTTTTTTT,TTT,TT,TTTTTTTTTTT,,,TT,,T,T,,,,,,,
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTBB TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT B TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT   TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT   TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTB BTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT BBBBBBBBBBBB  ,TTTTTTTTTTTTTTTTTT         TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT BBBBB BBBBBBBBBBBBB TTTTTTTT,   BBBBBBBBBBBBB TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTT, BBBBBBBBBBBBBBBBBBBBBBBB   BBBBBBBBBBBBBBBBBBBBB TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTT BBBBBBBBBB#B#####BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTT BBBBBBBB################BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTT,BBBBBBB###B  TTTT,  #########BBBBBBBBBBBBBBBBBBBBBBBBBB TTTTTTTTTTT,,,TTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTT,BBBBBBB##  TTTTTTTTTTTT  ######BBBBBBBBBBBBBBBBBBB##BBBB TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTT BBBBB### TTTTTTTTTTTTTTTTTBBBBBBBBBBBBBBBBBBB########BB# TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTBBBBB## ,TTTTTTTTTTTTTTTTTT #BBBBBBBBB#BBB############BBB# TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTT B#B  TTTTTTTTTTTTTTTTTTTTTTB###B#BBB#############  #BBBB #,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTT ,TTTTTTTTTTTTTTTTTTTTTTTTT #####BBB######    ###B BBBB ,# TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#B# BBBB   ,TTTTTT ### ###B T# TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,T,BBB BBB TTTTTTT,,,, ##B ###BT  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,BBB BBB,,,,,,,,,,,,, ##  ##B    ,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,, , BBBBBB ,TTTTT     ,  # ,, ## ,  ,,,,,TT,,,,,TTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTT,TT,,,,,,,,,,,,         BBBBBB  ,TTTTTTTTT,  #    # , ,,  ,  ,,,,,,,,,T,TTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTT,T,,T,,,,,,,,,,, ,  ,,           ##BBB    ,TTTTTTT   #   ##           ,,,,,,,,,,,,,TTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTT,,,T,,,,,,,,,,,,,,,,,,    ,TTT,     ##B#          TTT, ##   #          , ,,,,,, ,, ,,,,,,T,T,TTTTTTTTTTTTTTT
+TTTTTTTTTT,T,,,,,,,,,,,,,,, ,           TTT,,,, ## ##             , #   #            ,    ,,,,,,,,,,,,,,,,TTTTTTTTTTTTTT
+TTTTTT,,T,,,,,,,,,,,,,, ,                ,,,,,, ##  ##                 ##                    ,,,, ,,,T,,,,,TTTTTTTTTTTTT
+TTTTTT,T,,,,,,,,,,,,,                      ,,,   #   ##                ##                       ,,,,,,,,,,,T,,,,TTTTTTTT
+TTTT,,,,,,,,,,, ,,                              ##    ##                                         ,,,,,,,,,,,,,,TT,,TTT,,
+TTT,,,,,, ,,,, ,,                            ,   #     ##                                        ,,  ,   ,,,,,,,,,,,,,,T
+TT,,,,,,,,,,,  ,,                               ###    ##                                               , ,, ,,,,,TT,,,,
+,,,,,,,,,,,,,,, ,                                                                                     ,,,, , ,,,,,,,,,,,
+,,,,,,,,,,,,,, ,  ,,                                                                                    ,,,,,,,,,,,,,,,,
+,,,,,,,,,,, ,,  ,                                                                                      , ,,,,,,,,,,,,,,,
+,,,,,,,,, ,,  ,          ,                                                                                ,, ,,,,,,,,,,,
+,,,,,,,,,,,,, ,                                                                                          , ,,,,,,,,,,,,,
+,,,,,,,,,,,,, ,                                                                                            ,, ,,,,,,,,,,
+,,,,,,,,,,,,,,,,,                                                                                       ,, , ,,,, ,,,,,,
+,,,,,,,,,,,,,,,                                                                                          ,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,   , ,                                                                               ,    ,, , ,,,,,,,,,,,,
+> build · upstage/solar-mini-4-5
+The camera was too high, flattening the composition. Let me lower it to a classic eye-level 3/4 hero angle so the sky and the horse's head read properly:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -890,9 +890,9 @@
+     targetTheta: 0.78,
+     targetPhi: 1.29,
+     targetRadius: 7.0
+   };
+-  const lookTarget = new THREE.Vector3(0, 1.18, 0.05);
++  const lookTarget = new THREE.Vector3(0, 1.32, 0.05);
+   const pointers = new Map();
+   let pinchStart = 0;
+   let lastInteract = -10000;
+ 
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -884,13 +884,13 @@
+   /* ------------------------------- camera ------------------------------- */
+ 
+   const orbit = {
+     theta: 0.78,
+-    phi: 1.29,
+-    radius: 7.0,
++    phi: 1.46,
++    radius: 6.6,
+     targetTheta: 0.78,
+-    targetPhi: 1.29,
+-    targetRadius: 7.0
++    targetPhi: 1.46,
++    targetRadius: 6.6
+   };
+   const lookTarget = new THREE.Vector3(0, 1.32, 0.05);
+   const pointers = new Map();
+   let pinchStart = 0;
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -327,8 +327,9 @@
+   ];
+ 
+   function addTree(x, z, scale) {
+     const g = new THREE.Group();
++    g.name = 'tree';
+     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * scale, 0.22 * scale, 2.6 * scale, 7), trunkMat);
+     trunk.position.y = 1.3 * scale;
+     g.add(trunk);
+ 
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -362,8 +362,9 @@
+ 
+   const bushMat = new THREE.MeshStandardMaterial({ color: 0x55613f, roughness: 1.0 });
+   [[-5.5, 3.8, 0.55], [5.2, 4.4, 0.45], [-7.5, -2.2, 0.38], [7.0, -3.4, 0.5]].forEach(function (b) {
+     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.7 * b[2], 12, 9), bushMat);
++    bush.name = 'bush';
+     bush.position.set(b[0], 0.42 * b[2], b[1]);
+     bush.scale.y = 0.62;
+     bush.receiveShadow = true;
+     scene.add(bush);
+
+> build · upstage/solar-mini-4-5
+[0m← [0mWrite /tmp/opencode/horse/debug.js
+Wrote file successfully: /tmp/opencode/horse/debug.js
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=4000 --screenshot=/tmp/opencode/horse/normal.png file:///tmp/opencode/horse/index.html 2>/dev/null; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/clean.png "file:///tmp/opencode/horse/debug.html?view=three&clean=1" 2>&1 | grep -E "KEYPOINTS|CAMERA|NAN_GEOMETRIES" | head -5; python3 - <<'EOF'
+from PIL import Image
+for f in ['normal.png','clean.png']:
+    im = Image.open(f).convert('RGB'); W,H=im.size; px=im.load()
+    def patch(x0,y0,x1,y1):
+        n=0; s=[0,0,0]
+        for y in range(y0,y1,2):
+            for x in range(x0,x1,2):
+                r,g,b=px[x,y]; s[0]+=r; s[1]+=g; s[2]+=b; n+=1
+        return tuple(round(v/n) for v in s)
+    print(f, 'top', patch(0,0,W,150), 'mid', patch(0,300,W,500), 'bottom', patch(0,650,W,800))
+    print('  corners', px[5,5], px[W-6,5], px[5,H-6], px[W-6,H-6])
+EOF
+built 686842
+[194461:194461:1202/215110.802158:INFO:CONSOLE:53] "NAN_GEOMETRIES 0 []", source: file:///tmp/opencode/horse/debug.js (53)
+[194461:194461:1202/215111.035609:INFO:CONSOLE:85] "KEYPOINTS {"nose":[213,344,0.961],"crown":[373,182,0.964],"withers":[526,273,0.968],"rump":[737,290,0.973],"tail":[772,468,0.975],"hoofLF":[551,651,0.968],"hoofRH":[654,580,0.973]}", source: file:///tmp/opencode/horse/debug.js (85)
+[194461:194461:1202/215111.035643:INFO:CONSOLE:86] "CAMERA [4.52,2.05,4.8]", source: file:///tmp/opencode/horse/debug.js (86)
+normal.png top (169, 167, 145) mid (119, 114, 81) bottom (112, 113, 81)
+  corners (182, 179, 165) (180, 178, 162) (110, 113, 80) (104, 106, 74)
+clean.png top (208, 202, 183) mid (120, 115, 82) bottom (113, 113, 81)
+  corners (182, 179, 165) (179, 178, 162) (106, 109, 77) (101, 105, 73)
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('clean.png').convert('RGB')
+W,H = im.size
+px = im.load()
+def cls(r,g,b):
+    lum=0.2126*r+0.7152*g+0.0722*b
+    if lum<50: return '#'
+    if r-b>34 and r-g>14: return 'B'
+    if r-b>20 and r-g>8 and lum<120: return 'b'
+    if g>r+6 and g>b+12 and lum<150: return 'T'
+    if g>r+2 and g>b+6: return ','
+    if lum>175 and max(r,g,b)-min(r,g,b)<45: return '.'
+    if lum>150: return 'h'
+    return ' '
+cols,rows=120,48
+for j in range(rows):
+    line=''
+    for i in range(cols):
+        x0=int(i*W/cols); x1=max(x0+1,int((i+1)*W/cols))
+        y0=int(j*H/rows); y1=max(y0+1,int((j+1)*H/rows))
+        tot=[0,0,0]; n=0
+        for y in range(y0,y1,3):
+            for x in range(x0,x1,3):
+                r,g,b=px[x,y]; tot[0]+=r; tot[1]+=g; tot[2]+=b; n+=1
+        line += cls(*[round(v/n) for v in tot])
+    print(line.rstrip())
+EOF
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+........................................................................................................................
+..................................B.B...................................................................................
+.............................B....BBBB..B..........BB......B.............BB......BB.BB...B...BB.........................
+............B...BB.....BBB.......BBBB.........B.B..........B.B....B............................BB..B.......B............
+B...BB..B.B..BB..BB..BBB.BBBBBBBBBBBBBBBBBBB.......................B...BB...BBBBBBBBBBBBBBBBBBB.BBB.BBB...BB.BBB........
+.............................BBBBBBBBBBBBBBBBBBB........................................................................
+...........................BBBBBBBBBBBBBBBBBBBBBBBB.....................................................................
+hhhhhhhhhhhhhhh..h.....hBBBBBBBBBBBBBB#BBBBBBBBBBBBBBh.................................................hhhhhhhhhhhhhhhhh
+,,,,,,,,,,,,,,,,,,,,, BBBBBBBBBB###########BBBBBBBBBBBB     BBBBBBBBBBBBBBBB ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,TT,T,,T,TT,TT BBBBBBBBB####   ,  ########BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,TTTTTTTT,,,,TTTTTTTTTTTTTTT,T,,TTT,,,,,,,
+TTTTTTTTTTTTTTTTT BBBBBBBB##B  TTTTTTTTT, ########BBBBBBBBBBBBBBBBBBBBBBBBBBBBBTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,TTT,TTTT
+TTTTTTTTTTTTTTT,BBBBBBB##b ,TTTTTTTTTTTTTTT b#######BBBBBBBBBBBBBBBBBBBBBBBBBBB TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTT B####b TTTTTTTTTTTTTTTTTTTTT ####BBBBBBBBBBBBBBBBBBBBBBBBBBBBB TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTT   ,TTTTTTTTTTTTTTTTTTTTTTTT BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#bTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTb#BBBBBBBBB#BBBBBBB##########BBB TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,TTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,####BBBBB##################BBBBTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,TT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTB###BBBB##################BBBB#,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTbBB#BBB#######   b#BBB TbBBBBB# TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+T,,TT,,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT #BBBBBT,,TTTTTTT ###B Tb#BBB ##TTTTTTTTTTT,T,TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+,,,TTTTTT,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT BBBBB,TTTTTTTTTTT,###B,,b##BB  ,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,TT,,,,
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT #BBB TTTTTTTTTTTTT,###bT,###B #,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TT,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT BBB TTTTTTTTTTTTTTT,##BTT,###b  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTT,TT,TTTTTTTTTTT,TTTTTTTT,TTTTTTTTTTTTTTTTT,BBBBT,T,TTTTT,,,,TT,T # TTT,##B, TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,T,,T
+TT,TTTTTTTTTT,TTTTT,TTT,,,TTTT,T,,,,,,,,,,,,,, ### ,,,,,,,,,,,,,,,, # ,,,, # ,,,,,T,,T,,TT,,,,,TTTTTTTTTTTTTTTTTTT,,,,TT
+TTTTTTTTTTT,TT,T,,,,,,T,,,,,,,,,,,,,,,,,,,,, ,, ###  ,,,,,,,,,,,,,, #  ,,,## ,,,,,,,,,,,,,,,,,,,,,,,,,,T,,,,,,,,T,T,,T,,
+T,T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,, ,         ## ## TTTTT,,,,,,, #   ,  # ,   ,,,,, ,,,,,,,,,,,,,,,,,,,,,,,,,T,,,,,T,,
+T,,,,,,,,,,,,,,,,,,,,,,,,,,,  , ,               ##   ## ,,,,,,TT,  #      #         ,  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,, ,, ,           ,,,,        #    ##       ,,, #      #          ,  ,  ,, , ,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,                     ,,,,,,    #     ##                 #                     , , ,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,, ,,                             ##                        #                         ,,,,,,,,,,,,,,,,,,,,
+,,,,, ,, ,,, , ,                         ,                                                               , ,,,, ,,,,,,,,
+,,,   ,,  ,,                                     ##                                                         ,,,,,,,,,,,,
+,,, ,,     ,                                                                                              ,,,,,,,,,,,,,,
+,,, ,,,,   ,                                                                                                  ,,,,,,, ,,
+,,,,,,   ,                                                                                                    ,,,,,,,,,,
+,,,, ,   ,                                                                                                         ,,,,,
+,,,,,,,   ,                                                                                                     ,    ,,,
+,,,,,,,, ,  ,                                                                                                 , , , ,,,,
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 - <<'EOF'
+from PIL import Image
+im = Image.open('clean.png').convert('RGB')
+W,H = im.size; px = im.load()
+def px_(x,y): return px[x,y]
+print('hoof1 (551,651)', px_(551,651), 'around', [px_(x,651) for x in range(530,575,10)])
+print('hoof2 (654,580)', px_(654,580), 'around', [px_(x,580) for x in range(630,680,10)])
+print('ground away (300,700)', px_(300,700), 'far (1000,700)', px_(1000,700))
+print('under body (600,520)', px_(600,520), 'left ground (420,560)', px_(420,560), 'right ground (760,560)', px_(760,560))
+print('body (520,330)', px_(520,330), 'head (350,260)', px_(350,260))
+EOF
+google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=4500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/clean2.png "file:///tmp/opencode/horse/debug.html?view=three&clean=1" 2>/dev/null; python3 - <<'EOF'
+from PIL import Image, ImageChops
+a = Image.open('clean.png').convert('RGB')
+b = Image.open('clean2.png').convert('RGB')
+diff = ImageChops.difference(a,b)
+import math
+# count differing pixels and bbox
+W,H = a.size
+px = diff.load(); n=0; minx,miny,maxx,maxy=W,H,0,0
+for y in range(0,H,2):
+    for x in range(0,W,2):
+        r,g,bl = px[x,y]
+        if (r+g+bl)/3 > 12:
+            n+=1; minx=min(minx,x); maxx=max(maxx,x); miny=min(miny,y); maxy=max(maxy,y)
+print('changed pixels', n, 'bbox', minx,miny,maxx,maxy)
+EOF
+hoof1 (551,651) (26, 23, 14) around [(117, 114, 84), (116, 114, 84), (46, 43, 30), (29, 23, 15), (37, 31, 20)]
+hoof2 (654,580) (138, 141, 102) around [(140, 143, 103), (143, 146, 105), (140, 141, 103), (134, 137, 98), (141, 144, 103)]
+ground away (300,700) (118, 118, 83) far (1000,700) (120, 121, 87)
+under body (600,520) (137, 145, 103) left ground (420,560) (142, 146, 107) right ground (760,560) (31, 26, 19)
+body (520,330) (100, 59, 34) head (350,260) (116, 73, 48)
+changed pixels 3623 bbox 158 200 792 738
+> build · upstage/solar-mini-4-5
+The horse, pose, and animation all check out. Let me fix the contact-shadow render order (it was being washed out by the dust plane) and refine the grounding:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -303,18 +303,19 @@
+   ground.receiveShadow = true;
+   scene.add(ground);
+ 
+   const dust = new THREE.Mesh(
+-    new THREE.PlaneGeometry(9, 9),
++    new THREE.PlaneGeometry(6.5, 6.5),
+     new THREE.MeshBasicMaterial({
+       map: dustTexture,
+       transparent: true,
+       depthWrite: false,
+-      opacity: 0.85
++      opacity: 0.5
+     })
+   );
+   dust.rotation.x = -Math.PI / 2;
+   dust.position.y = 0.008;
++  dust.renderOrder = 1;
+   scene.add(dust);
+ 
+   /* --------------------------- distant scenery -------------------------- */
+ 
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -284,9 +284,10 @@
+       opacity: 0.85
+     })
+   );
+   contactShadow.rotation.x = -Math.PI / 2;
+-  contactShadow.position.set(0, 0.014, -0.05);
++  contactShadow.position.set(0, 0.018, -0.05);
++  contactShadow.renderOrder = 2;
+   scene.add(contactShadow);
+ 
+   /* ------------------------------- ground ------------------------------- */
+ 
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py >/dev/null && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=2500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/clean.png "file:///tmp/opencode/horse/debug.html?view=three&clean=1" 2>/dev/null; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=4000 --screenshot=/tmp/opencode/horse/normal.png file:///tmp/opencode/horse/index.html 2>/dev/null; python3 - <<'EOF'
+from PIL import Image
+im = Image.open('clean.png').convert('RGB'); px = im.load()
+def p(x,y): return px[x,y]
+print('hoof area', [(x, p(x,650)) for x in range(510,591,15)])
+print('far ground', p(1000,700), p(200,700), p(600,740))
+print('under', p(600,520), p(450,560), p(720,560))
+print('body', p(520,330), 'head', p(350,260))
+EOF
+hoof area [(510, (32, 27, 20)), (525, (90, 92, 65)), (540, (89, 90, 65)), (555, (30, 24, 16)), (570, (47, 40, 29)), (585, (90, 92, 66))]
+far ground (115, 120, 85) (124, 129, 92) (94, 95, 68)
+under (137, 145, 103) (146, 152, 111) (130, 138, 97)
+body (102, 59, 35) head (115, 73, 48)
+> build · upstage/solar-mini-4-5
+The scene is behaving well. Let me clean the debug instrumentation and produce the final self-contained file:
+[0m$ [0mcd /tmp/opencode/horse && grep -n "console\.log\|__D\|__NO_AUTO\|LOFT_NAN" app.js
+490:        console.error('LOFT_NAN ' + JSON.stringify({
+962:    if (!window.__NO_AUTO && performance.now() - lastInteract > 3500) {
+987:  window.__D = {
+> build · upstage/solar-mini-4-5
+[0m→ [0mRead /tmp/opencode/horse/app.js [90m[limit=25, offset=484][0m
+[0m→ [0mRead /tmp/opencode/horse/app.js [90m[limit=20, offset=980][0m
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -484,19 +484,8 @@
+       }
+     }
+ 
+     const geo = new THREE.BufferGeometry();
+-    for (let q = 0; q < pos.length; q++) {
+-      if (!isFinite(pos[q])) {
+-        console.error('LOFT_NAN ' + JSON.stringify({
+-          rings: n, segments: segments,
+-          first: [points[0].x, points[0].y, points[0].z],
+-          last: [points[n - 1].x, points[n - 1].y, points[n - 1].z],
+-          w0: widths[0], h0: heights[0]
+-        }));
+-        break;
+-      }
+-    }
+     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+     geo.setIndex(idx);
+     geo.computeVertexNormals();
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -947,9 +947,9 @@
+ 
+   /* -------------------------------- loop -------------------------------- */
+ 
+   function updateCamera(dt) {
+-    if (!window.__NO_AUTO && performance.now() - lastInteract > 3500) {
++    if (performance.now() - lastInteract > 3500) {
+       orbit.targetTheta += dt * 0.055;
+     }
+     const k = 1 - Math.pow(0.0018, dt);
+     orbit.theta += (orbit.targetTheta - orbit.theta) * k;
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -971,10 +971,5 @@
+     updateCamera(dt);
+     updateHorse(elapsed);
+     renderer.render(scene, camera);
+   });
+-
+-  window.__D = {
+-    scene: scene, horse: horse, camera: camera, renderer: renderer,
+-    legs: legs, headPivot: headPivot, tail: tail, orbit: orbit
+-  };
+ })();
+\ No newline at end of file
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && grep -n "console\.log\|__D\|__NO_AUTO\|LOFT_NAN" app.js; python3 build.py && ls -la index.html && grep -c "<script src=" index.html; grep -c "three.min.js" index.html
+built 686351
+-rw-rw-r-- 1 aiman aiman 686355 Dec  2 21:52 index.html
+0
+1
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,800 --virtual-time-budget=5000 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/final1200.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "uncaught|typeerror|referenceerror|syntaxerror|is not defined|NaN|failed to" | grep -v "deprecated" | head -20; echo "--- pixels ---"; python3 - <<'EOF'
+from PIL import Image
+im = Image.open('final1200.png').convert('RGB')
+W,H = im.size; px = im.load()
+def patch(x0,y0,x1,y1):
+    n=0; s=[0,0,0]
+    for y in range(y0,y1,2):
+        for x in range(x0,x1,2):
+            r,g,b=px[x,y]; s[0]+=r; s[1]+=g; s[2]+=b; n+=1
+    return tuple(round(v/n) for v in s)
+print('size', im.size)
+print('horse body', patch(450,280,650,400))
+print('horse head', patch(280,220,420,330))
+print('legs area', patch(480,480,720,640))
+print('sky top', patch(50,40,400,180))
+print('ground bottom', patch(100,680,1100,780))
+print('center', px[600,400])
+EOF
+[198239:198281:1202/215247.288725:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[198239:198281:1202/215247.288787:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net/extras/sqlite/sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+--- pixels ---
+size (1200, 800)
+horse body (107, 75, 53)
+horse head (113, 84, 62)
+legs area (105, 105, 74)
+sky top (124, 126, 100)
+ground bottom (102, 105, 75)
+center (91, 52, 29)
+> build · upstage/solar-mini-4-5
+Let me add responsive framing for portrait/mobile screens, then do the final build and verification:
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -50,8 +50,15 @@
+   const camera = new THREE.PerspectiveCamera(
+     30, window.innerWidth / window.innerHeight, 0.1, 400
+   );
+ 
++  function applyCameraFov() {
++    const aspect = window.innerWidth / window.innerHeight;
++    camera.fov = aspect < 0.9 ? 42 : 30;
++    camera.updateProjectionMatrix();
++  }
++  applyCameraFov();
++
+   /* ----------------------------- environment ---------------------------- */
+ 
+   const skyCanvas = document.createElement('canvas');
+   skyCanvas.width = 1024;
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -963,12 +963,14 @@
+     orbit.phi += (orbit.targetPhi - orbit.phi) * k;
+     orbit.radius += (orbit.targetRadius - orbit.radius) * k;
+ 
+     const sp = Math.sin(orbit.phi);
++    const distScale = window.innerWidth / window.innerHeight < 0.9 ? 1.45 : 1.0;
++    const r = orbit.radius * distScale;
+     camera.position.set(
+-      lookTarget.x + orbit.radius * sp * Math.sin(orbit.theta),
+-      lookTarget.y + orbit.radius * Math.cos(orbit.phi),
+-      lookTarget.z + orbit.radius * sp * Math.cos(orbit.theta)
++      lookTarget.x + r * sp * Math.sin(orbit.theta),
++      lookTarget.y + r * Math.cos(orbit.phi),
++      lookTarget.z + r * sp * Math.cos(orbit.theta)
+     );
+     camera.lookAt(lookTarget);
+   }
+ 
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -945,8 +945,9 @@
+     lastInteract = performance.now();
+   }, { passive: false });
+ 
+   window.addEventListener('resize', function () {
++    applyCameraFov();
+     camera.aspect = window.innerWidth / window.innerHeight;
+     camera.updateProjectionMatrix();
+     renderer.setSize(window.innerWidth, window.innerHeight);
+     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py >/dev/null && for size in "1440 900" "1200 800" "400 800" "1920 1080"; do set -- $size; w=$1; h=$2; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=$w,$h --virtual-time-budget=4500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/final_${w}x${h}.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "uncaught|typeerror|referenceerror|syntaxerror|is not defined" | head -3; done; python3 - <<'EOF'
+from PIL import Image
+for f in ['final_1440x900.png','final_1200x800.png','final_400x800.png','final_1920x1080.png']:
+    im = Image.open(f).convert('RGB'); W,H = im.size; px = im.load()
+    # brown horse pixels (body/head) bbox
+    xs=[]; ys=[]
+    for y in range(0,H,2):
+        for x in range(0,W,2):
+            r,g,b = px[x,y]
+            if r-b > 34 and r-g > 14 and r > 60:
+                xs.append(x); ys.append(y)
+    if xs:
+        print(f, im.size, 'brown bbox', min(xs), min(ys), max(xs), max(ys), 'margins', min(xs), W-1-max(xs), min(ys), H-1-max(ys))
+    else:
+        print(f, 'no brown pixels')
+EOF
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+  File "/usr/lib/python3/dist-packages/PIL/Image.py", line 3518, in open
+    fp = builtins.open(filename, "rb")
+FileNotFoundError: [Errno 2] No such file or directory: 'final_1440x900.png'
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && ls -la final_*.png 2>/dev/null; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=4500 --screenshot=/tmp/opencode/horse/final_1440x900.png file:///tmp/opencode/horse/index.html 2>/dev/null; ls -la final_1440x900.png
+-rw-rw-r-- 1 aiman aiman 379753 Dec  2 21:53 final_1200 800x.png
+-rw-rw-r-- 1 aiman aiman 379820 Dec  2 21:53 final_1440 900x.png
+-rw-rw-r-- 1 aiman aiman 380176 Dec  2 21:53 final_1920 1080x.png
+-rw-rw-r-- 1 aiman aiman 379344 Dec  2 21:53 final_400 800x.png
+-rw-rw-r-- 1 aiman aiman 392207 Dec  2 21:33 final_check.png
+-rw-rw-r-- 1 aiman aiman 350162 Dec  2 20:29 final_idle.png
+-rw-rw-r-- 1 aiman aiman 273467 Dec  2 20:29 final_trot.png
+-rw-rw-r-- 1 aiman aiman 272343 Dec  2 20:29 final_walk.png
+-rw-rw-r-- 1 aiman aiman 1254737 Dec  2 21:53 final_1440x900.png
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=400,800 --virtual-time-budget=4500 --screenshot=/tmp/opencode/horse/final_mobile.png file:///tmp/opencode/horse/index.html 2>/dev/null; python3 - <<'EOF'
+from PIL import Image
+import glob
+for f in ['final_1440 900x.png','final_1200 800x.png','final_400 800x.png','final_1920 1080x.png','final_mobile.png']:
+    try:
+        im = Image.open(f).convert('RGB')
+    except Exception as e:
+        print(f, 'missing', e); continue
+    W,H = im.size; px = im.load()
+    xs=[]; ys=[]
+    for y in range(0,H,2):
+        for x in range(0,W,2):
+            r,g,b = px[x,y]
+            if r-b > 34 and r-g > 14 and r > 60:
+                xs.append(x); ys.append(y)
+    if xs:
+        print(f, im.size, 'brown bbox', min(xs), min(ys), max(xs), max(ys),
+              'margins L/R/T/B', min(xs), W-1-max(xs), min(ys), H-1-max(ys))
+    else:
+        print(f, 'no brown pixels')
+EOF
+final_1440 900x.png (780, 493) brown bbox 0 116 778 350 margins L/R/T/B 0 1 116 142
+final_1200 800x.png (780, 493) brown bbox 0 114 778 350 margins L/R/T/B 0 1 114 142
+final_400 800x.png (780, 493) brown bbox 0 116 778 348 margins L/R/T/B 0 1 116 144
+final_1920 1080x.png (780, 493) brown bbox 0 116 778 352 margins L/R/T/B 0 1 116 140
+final_mobile.png (400, 800) brown bbox 4 244 374 480 margins L/R/T/B 4 25 244 319
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -964,9 +964,9 @@
+     orbit.phi += (orbit.targetPhi - orbit.phi) * k;
+     orbit.radius += (orbit.targetRadius - orbit.radius) * k;
+ 
+     const sp = Math.sin(orbit.phi);
+-    const distScale = window.innerWidth / window.innerHeight < 0.9 ? 1.45 : 1.0;
++    const distScale = window.innerWidth / window.innerHeight < 0.9 ? 1.55 : 1.0;
+     const r = orbit.radius * distScale;
+     camera.position.set(
+       lookTarget.x + r * sp * Math.sin(orbit.theta),
+       lookTarget.y + r * Math.cos(orbit.phi),
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -52,9 +52,9 @@
+   );
+ 
+   function applyCameraFov() {
+     const aspect = window.innerWidth / window.innerHeight;
+-    camera.fov = aspect < 0.9 ? 42 : 30;
++    camera.fov = aspect < 0.9 ? 44 : 30;
+     camera.updateProjectionMatrix();
+   }
+   applyCameraFov();
+ 
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py >/dev/null && for spec in "1440 900 desk" "400 800 mobile" "1920 1080 wide"; do set -- $spec; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=$1,$2 --virtual-time-budget=4500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/chk_$3.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "uncaught|typeerror|referenceerror|syntaxerror|is not defined" | head -3; done; python3 - <<'EOF'
+from PIL import Image
+for f in ['chk_desk.png','chk_mobile.png','chk_wide.png']:
+    im = Image.open(f).convert('RGB'); W,H = im.size; px = im.load()
+    xs=[]; ys=[]
+    for y in range(0,H,2):
+        for x in range(0,W,2):
+            r,g,b = px[x,y]
+            if r-b > 34 and r-g > 14 and r > 60:
+                xs.append(x); ys.append(y)
+    print(f, im.size, 'brown bbox', (min(xs),min(ys),max(xs),max(ys)) if xs else None,
+          'margins', (min(xs), W-1-max(xs), min(ys), H-1-max(ys)) if xs else None)
+EOF
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+  File "/usr/lib/python3/dist-packages/PIL/Image.py", line 3518, in open
+    fp = builtins.open(filename, "rb")
+FileNotFoundError: [Errno 2] No such file or directory: 'chk_desk.png'
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=4500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/chk_desk.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "uncaught|typeerror|referenceerror|syntaxerror|is not defined" | head -3; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=400,800 --virtual-time-budget=4500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/chk_mobile.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "uncaught|typeerror|referenceerror|syntaxerror|is not defined" | head -3; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1920,1080 --virtual-time-budget=4500 --screenshot=/tmp/opencode/horse/chk_wide.png file:///tmp/opencode/horse/index.html 2>/dev/null; python3 - <<'EOF'
+from PIL import Image
+for f in ['chk_desk.png','chk_mobile.png','chk_wide.png']:
+    im = Image.open(f).convert('RGB'); W,H = im.size; px = im.load()
+    xs=[]; ys=[]
+    for y in range(0,H,2):
+        for x in range(0,W,2):
+            r,g,b = px[x,y]
+            if r-b > 34 and r-g > 14 and r > 60:
+                xs.append(x); ys.append(y)
+    print(f, im.size, 'brown bbox', (min(xs),min(ys),max(xs),max(ys)) if xs else None,
+          'margins', (min(xs), W-1-max(xs), min(ys), H-1-max(ys)) if xs else None)
+EOF
+chk_desk.png (1440, 900) brown bbox (0, 208, 1438, 638) margins (0, 1, 208, 261)
+chk_mobile.png (400, 800) brown bbox (2, 252, 374, 470) margins (2, 25, 252, 329)
+chk_wide.png (1920, 1080) brown bbox (0, 250, 1918, 770) margins (0, 1, 250, 309)
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -964,9 +964,9 @@
+     orbit.phi += (orbit.targetPhi - orbit.phi) * k;
+     orbit.radius += (orbit.targetRadius - orbit.radius) * k;
+ 
+     const sp = Math.sin(orbit.phi);
+-    const distScale = window.innerWidth / window.innerHeight < 0.9 ? 1.55 : 1.0;
++    const distScale = window.innerWidth / window.innerHeight < 0.9 ? 1.7 : 1.0;
+     const r = orbit.radius * distScale;
+     camera.position.set(
+       lookTarget.x + r * sp * Math.sin(orbit.theta),
+       lookTarget.y + r * Math.cos(orbit.phi),
+
+> build · upstage/solar-mini-4-5
+[0m← [0mEdit /tmp/opencode/horse/app.js
+Index: /tmp/opencode/horse/app.js
+===================================================================
+--- /tmp/opencode/horse/app.js
++++ /tmp/opencode/horse/app.js
+@@ -52,9 +52,9 @@
+   );
+ 
+   function applyCameraFov() {
+     const aspect = window.innerWidth / window.innerHeight;
+-    camera.fov = aspect < 0.9 ? 44 : 30;
++    camera.fov = aspect < 0.9 ? 46 : 30;
+     camera.updateProjectionMatrix();
+   }
+   applyCameraFov();
+ 
+
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && python3 build.py >/dev/null && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=4500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/chk_desk.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "uncaught|typeerror|referenceerror|syntaxerror|is not defined" | head -3; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=400,800 --virtual-time-budget=4500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/chk_mobile.png file:///tmp/opencode/horse/index.html 2>&1 | grep -Ei "uncaught|typeerror|referenceerror|syntaxerror|is not defined" | head -3; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=1500 --screenshot=/tmp/opencode/horse/anim_a.png file:///tmp/opencode/horse/index.html 2>/dev/null; google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=2700 --screenshot=/tmp/opencode/horse/anim_b.png file:///tmp/opencode/horse/index.html 2>/dev/null; python3 - <<'EOF'
+from PIL import Image, ImageChops
+for f in ['chk_desk.png','chk_mobile.png']:
+    im = Image.open(f).convert('RGB'); W,H = im.size; px = im.load()
+    xs=[]; ys=[]
+    for y in range(0,H,2):
+        for x in range(0,W,2):
+            r,g,b = px[x,y]
+            if r-b > 34 and r-g > 14 and r > 60:
+                xs.append(x); ys.append(y)
+    print(f, im.size, 'brown bbox', (min(xs),min(ys),max(xs),max(ys)) if xs else None,
+          'margins', (min(xs), W-1-max(xs), min(ys), H-1-max(ys)) if xs else None)
+a = Image.open('anim_a.png').convert('RGB'); b = Image.open('anim_b.png').convert('RGB')
+d = ImageChops.difference(a,b); px = d.load(); W,H = a.size
+n=0; minx,miny,maxx,maxy=W,H,0,0
+for y in range(0,H,2):
+    for x in range(0,W,2):
+        r,g,bl = px[x,y]
+        if (r+g+bl)/3 > 18:
+            n+=1; minx=min(minx,x); maxx=max(maxx,x); miny=min(miny,y); maxy=max(maxy,y)
+print('animation diff pixels', n, 'bbox', (minx,miny,maxx,maxy) if n else None)
+EOF
+chk_desk.png (1440, 900) brown bbox (0, 208, 1438, 642) margins (0, 1, 208, 257)
+chk_mobile.png (400, 800) brown bbox (24, 280, 378, 460) margins (24, 21, 280, 339)
+animation diff pixels 7809 bbox (216, 0, 1274, 824)
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd /tmp/opencode/horse && tail -c 200 three.min.js | cat -v; echo; grep -c "sourceMappingURL" three.min.js
+ystem=Kt,t.WireframeGeometry=Nc,t.WrapAroundEnding=It,t.ZeroCurvatureEnding=Lt,t.ZeroFactor=200,t.ZeroSlopeEnding=Pt,t.ZeroStencilOp=0,t._SRGBAFormat=Zt,t.createCanvasElement=xe,t.sRGBEncoding=Ot}));
+
+0
+> build · upstage/solar-mini-4-5
+Everything verifies. Let me place the final self-contained file in the current directory and run a last end-to-end check on that exact file:
+[0m$ [0mcd /tmp/opencode/horse && cp index.html "/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5/index.html" && ls -la "/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5" && echo "--- external refs ---" && grep -c "<script[^>]*src=\|<link[^>]*href=\|url(http" "/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5/index.html" || true
+total 680
+drwxrwxr-x  2 aiman aiman   4096 Dec  2 21:54 .
+drwxrwxr-x 20 aiman aiman   4096 Dec  2 21:36 ..
+-rw-rw-r--  1 aiman aiman 686656 Dec  2 21:54 index.html
+--- external refs ---
+0
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd "/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5" && google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --window-size=1440,900 --virtual-time-budget=4500 --enable-logging=stderr --v=0 --screenshot=/tmp/opencode/horse/deliverable.png "file:///home/aiman/Desktop/horse-eval/runs/solar-mini-4-5/index.html" 2>&1 | grep -Ei "uncaught|typeerror|referenceerror|syntaxerror|is not defined|failed to load" | grep -v "sqlite" | head -5; python3 - <<'EOF'
+from PIL import Image
+im = Image.open('/tmp/opencode/horse/deliverable.png').convert('RGB')
+W,H = im.size; px = im.load()
+def patch(x0,y0,x1,y1):
+    n=0; s=[0,0,0]
+    for y in range(y0,y1,2):
+        for x in range(x0,x1,2):
+            r,g,b=px[x,y]; s[0]+=r; s[1]+=g; s[2]+=b; n+=1
+    return tuple(round(v/n) for v in s)
+print('size', im.size)
+print('horse body', patch(600,350,820,470))
+print('horse head', patch(400,300,560,420))
+print('center', px[720,450])
+print('legs/ground', patch(650,650,900,800))
+EOF
+echo "--- head/tail ---"; head -c 120 "/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5/index.html"; echo; tail -c 120 "/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5/index.html"
+size (1440, 900)
+horse body (98, 60, 38)
+horse head (94, 75, 50)
+center (92, 53, 30)
+legs/ground (85, 88, 63)
+--- head/tail ---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initia
+   updateCamera(dt);
+    updateHorse(elapsed);
+    renderer.render(scene, camera);
+  });
+})();
+</script>
+</body>
+</html>
+> build · upstage/solar-mini-4-5
+[0m$ [0mcd "/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5" && md5sum index.html /tmp/opencode/horse/index.html && ls -la && echo "--- size/revision ---" && wc -c index.html && grep -o "REVISION = \"[0-9]*\"" /tmp/opencode/horse/three.min.js | head -1 && grep -c "window.__D\|LOFT_NAN\|LEGCREATE" index.html
+893b142685d45a15b7c29b991d789f97  index.html
+893b142685d45a15b7c29b991d789f97  /tmp/opencode/horse/index.html
+total 680
+drwxrwxr-x  2 aiman aiman   4096 Dec  2 21:54 .
+drwxrwxr-x 20 aiman aiman   4096 Dec  2 21:36 ..
+-rw-rw-r--  1 aiman aiman 686656 Dec  2 21:54 index.html
+--- size/revision ---
+686656 index.html
+0
+> build · upstage/solar-mini-4-5
+Done. The complete, self-contained result is saved as:
+
+**`/home/aiman/Desktop/horse-eval/runs/solar-mini-4-5/index.html`** (686 KB, single file)
+
+Open it directly in a browser — it works offline from `file://` with no external requests. three.js r158 is inlined, so there are no separate dependencies.
+
+**What's in it**
+- A procedurally modeled bay horse: lofted barrel body, arched neck, tapered head with ears, eyes/nostrils, four articulated legs with joint spheres, black points, and clearcoat hooves.
+- 34-strand mane + forelock and a 20-strand tail built from tapered tube geometry.
+- Procedural fur color/bump texture, procedural meadow, sky, fog, trees/bushes, dust, contact shadow, and a directional sun with soft shadow maps.
+- Animated walk cycle: diagonal leg swing/knee flexion, body bob, head nod, tail sway, plus a slow idle camera drift.
+- Orbit/zoom controls (drag, wheel, pinch), responsive framing for portrait screens, and a subtle HUD.
+
+**Verified headlessly**
+- Renders without console errors or NaN geometry across 1440×900, 1920×1080, and 400×800.
+- Animation confirmed by frame differencing; leg transforms and silhouette validated in side/front/three-quarter views.
+- Single file confirmed self-contained (zero external script/link references).

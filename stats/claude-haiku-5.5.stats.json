@@ -1,0 +1,1 @@
+{"model":{"id":"anthropic/claude-haiku-5.5","providerID":"openrouter","variant":"max"},"steps":32,"tokens":{"input":15439,"output":61612,"reasoning":289081,"cache":{"read":8099146,"write":383050}},"cost":1.3082802699999998}

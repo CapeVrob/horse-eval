@@ -1,0 +1,2384 @@
+[0m
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mls -la
+total 8
+drwxrwxr-x 2 aiman aiman 4096 Dec  2 21:07 .
+drwxrwxr-x 9 aiman aiman 4096 Dec  2 21:07 ..
+[0m$ [0mcurl -sI --max-time 15 https://unpkg.com/three@0.128.0/build/three.min.js | head -5; echo ---; curl -sI --max-time 15 https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js | head -5
+HTTP/2 200 
+date: Thu, 03 Dec 2026 02:10:01 GMT
+content-type: text/javascript; charset=utf-8
+cf-ray: a63f08585955c24d-IAD
+cf-cache-status: HIT
+---
+HTTP/2 200 
+date: Thu, 03 Dec 2026 02:10:01 GMT
+content-type: text/javascript; charset=utf-8
+cf-ray: a63f08590db3fe99-IAD
+cf-cache-status: HIT
+> build · thinkingmachines/inkling-2-small
+Environment is clean and network access to the three.js CDN works. I'll build a fully procedural, single-file 3D horse (custom tapered-tube geometry for neck/head/tail, canvas-generated textures, a pasture environment, and idle animations). Writing the file now:
+[0m← [0mWrite index.html
+Created file successfully: index.html
+> build · thinkingmachines/inkling-2-small
+Now let me review and fix several bugs I spotted: a negative radius degeneracy in the tail tip, a floating blaze, dead code, and a fog/horizon color mismatch.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -889,9 +889,9 @@
+       new THREE.Vector3(0, -0.60, -0.095),
+       new THREE.Vector3(0, -0.715, -0.015)
+     ], function (t) {
+       // Slim at the dock, fullest through the middle, wispy at the end
+-      return 0.035 + 0.052 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)) - 0.028 * Math.pow(t, 2.2);
++      return Math.max(0.005, 0.035 + 0.052 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)) - 0.028 * Math.pow(t, 2.2));
+     }, 42, 14, 0.9, 1.0),
+     maneMat
+   );
+   tailMesh.castShadow = true;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -909,9 +909,8 @@
+ 
+   function animate() {
+     requestAnimationFrame(animate);
+     var t = clock.getElapsedTime();
+-    var dt = Math.min(clock.getDelta ? 0.016 : 0.016, 0.05); // fixed-ish step; elapsed drives phase
+ 
+     // Breathing — chest & barrel expand gently
+     var breath = Math.sin(t * 1.45) * 0.014 + Math.sin(t * 2.9 + 1.2) * 0.004;
+     barrel.scale.set(1 + breath, 1 + breath * 0.7, 1);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -913,9 +913,9 @@
+ 
+     // Breathing — chest & barrel expand gently
+     var breath = Math.sin(t * 1.45) * 0.014 + Math.sin(t * 2.9 + 1.2) * 0.004;
+     barrel.scale.set(1 + breath, 1 + breath * 0.7, 1);
+-    chest.scale.set(0.295 * (1 + breath * 0.8) / 0.295, 0.325 * (1 + breath * 0.8) / 0.325, 0.33);
++    chest.scale.set(1 + breath * 0.8, 1 + breath * 0.8, 1);
+     belly.scale.set(1 + breath * 0.6, 1 + breath * 0.5, 1);
+ 
+     // Head — slow noble nod + micro sway (rotated about the head/neck junction)
+     headGroup.rotation.x = Math.sin(t * 0.62) * 0.045 + Math.sin(t * 1.7 + 0.6) * 0.008;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -760,9 +760,10 @@
+   var blaze = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), blazeMat);
+   blaze.scale.set(0.016, 0.082, 0.016);
+   var faceDir = new THREE.Vector3(0, -0.315, 0.385).normalize();
+   blaze.quaternion.setFromUnitVectors(UP, faceDir);
+-  var blazePos = new THREE.Vector3(0, 1.425, 1.132).addScaledVector(new THREE.Vector3(0, 0.74, 0.67).normalize(), 0.062);
++  // Anchored on the face surface: path point + profile normal * surface depth
++  var blazePos = new THREE.Vector3(0, 1.397, 1.106).addScaledVector(new THREE.Vector3(0, 0.753, 0.658), 0.058);
+   addHead(blaze, blazePos.x, blazePos.y, blazePos.z);
+   horse.add(headGroup);
+ 
+   /* ---- Mane: wavy ribbon standing on the crest ---- */
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -201,9 +201,9 @@
+   renderer.toneMappingExposure = 1.06;
+   container.appendChild(renderer.domElement);
+ 
+   var scene = new THREE.Scene();
+-  scene.fog = new THREE.Fog(0xd4dde2, 26, 78);
++  scene.fog = new THREE.Fog(0xe9e5d8, 26, 78);
+ 
+   var camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 220);
+   camera.position.set(3.35, 1.95, 4.65);
+ 
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -688,9 +688,9 @@
+     return mesh;
+   }
+ 
+   // Cranium (poll area)
+-  addHead(spherePart(0.104, 0.108, 0.122, coatMat, 0, 1.60, 0.905), 0, 1.60, 0.905).position.copy(headLocal(0, 1.60, 0.905));
++  addHead(spherePart(0.104, 0.108, 0.122, coatMat, 0, 1.60, 0.905), 0, 1.60, 0.905);
+   // Face: long tapered plane down to the muzzle
+   var faceMesh = new THREE.Mesh(
+     taperedTube([
+       new THREE.Vector3(0, 1.615, 0.885),
+
+[0m$ [0mwhich node npm npx chromium chromium-browser google-chrome google-chrome-stable 2>/dev/null; node --version 2>/dev/null; echo ---; npm ls -g --depth=0 2>/dev/null | head -20
+node not found
+npm not found
+npx not found
+chromium not found
+chromium-browser not found
+/usr/bin/google-chrome
+/usr/bin/google-chrome-stable
+---
+> build · thinkingmachines/inkling-2-small
+Chrome is available — I'll use it to render the actual page and verify visually:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --use-angle=swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-1.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | tail -20
+[109330:109330:1202/211455.581914:ERROR:gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc:1339] []Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[109330:109330:1202/211455.974765:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x2c7c003dd000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[109330:109330:1202/211456.659361:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x2c7c003dd000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[109330:109330:1202/211456.779897:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x2c7c003dd000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[109330:109330:1202/211456.895284:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x2c7c003dd000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+880582 bytes written to file /tmp/opencode/horse-shot-1.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-1.png 
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mwhich python3 magick convert ffmpeg 2>/dev/null; echo ---; ls -la /tmp/opencode/
+/usr/bin/python3
+magick not found
+convert not found
+ffmpeg not found
+---
+total 92848
+drwxrwxr-x  50 aiman aiman     5320 Dec  2 21:15 .
+drwxrwxrwt 140 root  root      6600 Dec  2 21:15 ..
+-rw-rw-r--   1 aiman aiman    96550 Dec  2 19:59 GLTFLoader.js
+-rw-rw-r--   1 aiman aiman   181808 Dec  2 21:15 Horse.glb
+-rw-rw-r--   1 aiman aiman    26375 Dec  2 19:59 OrbitControls.js
+-rw-rw-r--   1 aiman aiman   697610 Dec  2 20:24 angleA.html
+-rw-rw-r--   1 aiman aiman   166435 Dec  2 20:24 angleA.png
+-rw-rw-r--   1 aiman aiman   697610 Dec  2 20:24 angleB.html
+-rw-rw-r--   1 aiman aiman   160066 Dec  2 20:24 angleB.png
+-rw-rw-r--   1 aiman aiman   697610 Dec  2 20:24 angleC.html
+-rw-rw-r--   1 aiman aiman   167156 Dec  2 20:24 angleC.png
+drwx------  32 aiman aiman      740 Dec  2 20:30 c10_d10
+drwx------  32 aiman aiman      740 Dec  2 20:30 c10_f10
+drwx------  32 aiman aiman      740 Dec  2 20:30 c10_t080
+drwx------  32 aiman aiman      740 Dec  2 20:22 c6_front
+drwx------  32 aiman aiman      740 Dec  2 20:22 c6_rear
+drwx------  32 aiman aiman      740 Dec  2 20:22 c6_side
+drwx------  32 aiman aiman      740 Dec  2 20:22 c6_ui
+drwx------  32 aiman aiman      740 Dec  2 20:24 c7_angleA
+drwx------  32 aiman aiman      740 Dec  2 20:24 c7_angleB
+drwx------  32 aiman aiman      740 Dec  2 20:24 c7_angleC
+drwx------  32 aiman aiman      740 Dec  2 20:24 c7_def
+drwx------  32 aiman aiman      740 Dec  2 20:26 c8a
+drwx------  32 aiman aiman      740 Dec  2 20:26 c8b
+drwx------  32 aiman aiman      740 Dec  2 20:26 c8c
+drwx------  32 aiman aiman      740 Dec  2 20:29 c9a
+drwx------  32 aiman aiman      740 Dec  2 20:29 c9b
+-rw-rw-r--   1 aiman aiman     4689 Dec  2 19:55 cdp_test.py
+drwx------  32 aiman aiman      740 Dec  2 20:31 cf1
+drwx------  32 aiman aiman      740 Dec  2 20:31 cf2
+drwx------  32 aiman aiman      740 Dec  2 20:31 cf3
+drwx------  32 aiman aiman      740 Dec  2 20:31 cf4
+drwx------  32 aiman aiman      740 Dec  2 20:31 cf5
+drwx------  32 aiman aiman      740 Dec  2 20:33 cfinal
+-rw-rw-r--   1 aiman aiman   699227 Dec  2 20:33 cfinal_dom.html
+-rw-rw-r--   1 aiman aiman        0 Dec  2 20:33 cfinal_log.txt
+-rw-rw-r--   1 aiman aiman     6350 Dec  2 20:09 check_horse.py
+-rw-rw-r--   1 aiman aiman      147 Dec  2 19:55 chrome-cdp-2.log
+drwx------  33 aiman aiman      760 Dec  2 19:54 chrome-cdp-profile
+drwx------  33 aiman aiman      760 Dec  2 19:55 chrome-cdp-profile-2
+-rw-rw-r--   1 aiman aiman      147 Dec  2 19:54 chrome-cdp.log
+-rw-rw-r--   1 aiman aiman       60 Dec  2 19:54 chrome-mobile.log
+-rw-rw-r--   1 aiman aiman       56 Dec  2 19:52 chrome.log
+-rw-rw-r--   1 aiman aiman        0 Dec  2 20:13 chrome1.log
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:13 chrome2.log
+drwx------  32 aiman aiman      740 Dec  2 20:28 ci_noblaze
+drwx------  32 aiman aiman      740 Dec  2 20:28 ci_nodetails
+drwx------  32 aiman aiman      740 Dec  2 20:32 cm1
+drwx------  32 aiman aiman      740 Dec  2 20:14 cp_front
+drwx------  32 aiman aiman      740 Dec  2 20:15 cp_rear
+drwx------  32 aiman aiman      740 Dec  2 20:14 cp_side
+drwx------  32 aiman aiman      740 Dec  2 20:17 cp_v2
+drwx------  32 aiman aiman      740 Dec  2 20:19 cp_v3
+drwx------  32 aiman aiman      740 Dec  2 20:19 cp_v4
+drwx------  32 aiman aiman      740 Dec  2 20:20 cp_v5
+drwx------  32 aiman aiman      740 Dec  2 20:22 cp_v6
+drwx------  32 aiman aiman      740 Dec  2 20:13 cprof1
+drwx------  32 aiman aiman      740 Dec  2 20:13 cprof2
+drwx------  32 aiman aiman      740 Dec  2 20:33 cshot
+-rw-rw-r--   1 aiman aiman   698295 Dec  2 20:30 d10.html
+-rw-rw-r--   1 aiman aiman   166482 Dec  2 20:30 d10.png
+-rw-rw-r--   1 aiman aiman   192530 Dec  2 20:33 deliverable.png
+-rw-rw-r--   1 aiman aiman    30789 Dec  2 20:09 diag-noears.html
+-rw-rw-r--   1 aiman aiman   667601 Dec  2 20:10 diag-noears.png
+-rw-rw-r--   1 aiman aiman    30761 Dec  2 20:10 diag-nofore.html
+-rw-rw-r--   1 aiman aiman   672966 Dec  2 20:10 diag-nofore.png
+-rw-rw-r--   1 aiman aiman    30772 Dec  2 20:09 diag-nomane.html
+-rw-rw-r--   1 aiman aiman   645972 Dec  2 20:09 diag-nomane.png
+-rw-rw-r--   1 aiman aiman        0 Dec  2 20:10 diag-x.html
+-rw-rw-r--   1 aiman aiman   633624 Dec  2 19:53 dom-1000.html
+-rw-rw-r--   1 aiman aiman   633624 Dec  2 19:53 dom-500.html
+-rw-rw-r--   1 aiman aiman   633624 Dec  2 19:53 dom-6500.html
+-rw-rw-r--   1 aiman aiman   696554 Dec  2 20:13 dom1.html
+-rw-rw-r--   1 aiman aiman   698386 Dec  2 20:26 dom8.html
+-rw-rw-r--   1 aiman aiman   698295 Dec  2 20:30 f10.html
+-rw-rw-r--   1 aiman aiman   132621 Dec  2 20:30 f10.png
+-rw-rw-r--   1 aiman aiman    89259 Dec  2 20:30 f10head.png
+-rw-rw-r--   1 aiman aiman    31034 Dec  2 20:11 final-default.html
+-rw-rw-r--   1 aiman aiman   632866 Dec  2 20:11 final-default.png
+-rw-rw-r--   1 aiman aiman    31032 Dec  2 20:11 final-head.html
+-rw-rw-r--   1 aiman aiman   674332 Dec  2 20:11 final-head.png
+-rw-rw-r--   1 aiman aiman    31033 Dec  2 20:11 final-rear.html
+-rw-rw-r--   1 aiman aiman   617621 Dec  2 20:11 final-rear.png
+-rw-rw-r--   1 aiman aiman    31032 Dec  2 20:11 final-side.html
+-rw-rw-r--   1 aiman aiman   565430 Dec  2 20:11 final-side.png
+-rw-rw-r--   1 aiman aiman   165204 Dec  2 20:31 final.png
+-rw-rw-r--   1 aiman aiman   631398 Dec  2 20:12 final2-default.png
+-rw-rw-r--   1 aiman aiman    31039 Dec  2 20:12 final2-rear.html
+-rw-rw-r--   1 aiman aiman   616373 Dec  2 20:12 final2-rear.png
+-rw-rw-r--   1 aiman aiman   698470 Dec  2 20:31 final_coat.html
+-rw-rw-r--   1 aiman aiman   150626 Dec  2 20:31 final_coat.png
+-rw-rw-r--   1 aiman aiman   698929 Dec  2 20:31 final_dom.html
+-rw-rw-r--   1 aiman aiman   698418 Dec  2 20:31 final_grey.html
+-rw-rw-r--   1 aiman aiman   148064 Dec  2 20:31 final_grey.png
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:31 final_log.txt
+-rw-rw-r--   1 aiman aiman   110225 Dec  2 20:31 final_mobile.png
+-rw-rw-r--   1 aiman aiman   335318 Dec  2 19:52 frame-0500.png
+-rw-rw-r--   1 aiman aiman   333117 Dec  2 19:52 frame-1000.png
+-rw-rw-r--   1 aiman aiman   333203 Dec  2 19:52 frame-6500.png
+-rw-rw-r--   1 aiman aiman   119021 Dec  2 20:14 front.png
+-rw-rw-r--   1 aiman aiman   106512 Dec  2 20:27 fronthead8.png
+-rw-rw-r--   1 aiman aiman    63692 Dec  2 20:29 fronthead9.png
+-rw-rw-r--   1 aiman aiman    57455 Dec  2 19:48 h_3000.png
+-rw-rw-r--   1 aiman aiman    58654 Dec  2 19:48 h_3400.png
+-rw-rw-r--   1 aiman aiman    53978 Dec  2 19:48 h_3800.png
+-rw-rw-r--   1 aiman aiman    52543 Dec  2 19:48 h_4200.png
+-rw-rw-r--   1 aiman aiman     4711 Dec  2 21:14 harness.js
+-rw-rw-r--   1 aiman aiman   123051 Dec  2 20:25 head7_crop.png
+-rw-rw-r--   1 aiman aiman   115126 Dec  2 20:23 head_crop.png
+-rw-rw-r--   1 aiman aiman    49444 Dec  2 20:25 hooves_crop.png
+drwxrwxr-x   2 aiman aiman     1180 Dec  2 20:35 horse
+-rw-rw-r--   1 aiman aiman    39706 Dec  2 20:09 horse-app.js
+-rw-rw-r--   1 aiman aiman     1733 Dec  2 21:15 horse-asset-preview.html
+-rw-rw-r--   1 aiman aiman    20189 Dec  2 21:15 horse-asset-preview.png
+drwxrwxr-x  33 aiman aiman      760 Dec  2 20:08 horse-check-profile
+drwxrwxr-x  32 aiman aiman      740 Dec  2 20:08 horse-check-profile-9224
+drwxrwxr-x  32 aiman aiman      740 Dec  2 20:09 horse-check-profile-9231
+drwxrwxr-x  32 aiman aiman      740 Dec  2 20:09 horse-check-profile-9232
+drwxrwxr-x  32 aiman aiman      740 Dec  2 20:09 horse-check-profile-9233
+drwxrwxr-x  32 aiman aiman      740 Dec  2 20:09 horse-check-profile-9234
+-rw-rw-r--   1 aiman aiman  1077226 Dec  2 20:07 horse-check.png
+-rw-rw-r--   1 aiman aiman   633573 Dec  2 19:54 horse-debug.html
+-rw-rw-r--   1 aiman aiman   821751 Dec  2 20:07 horse-desktop-v2.png
+-rw-rw-r--   1 aiman aiman  1350375 Dec  2 20:07 horse-desktop-v3.png
+-rw-rw-r--   1 aiman aiman  1369100 Dec  2 20:09 horse-desktop-v4.png
+-rw-rw-r--   1 aiman aiman  1367018 Dec  2 20:09 horse-desktop-v5.png
+-rw-rw-r--   1 aiman aiman  1358933 Dec  2 20:10 horse-desktop-v6.png
+-rw-rw-r--   1 aiman aiman  1281996 Dec  2 20:06 horse-desktop.png
+-rw-rw-r--   1 aiman aiman  1051503 Dec  2 20:09 horse-final-check.png
+-rw-rw-r--   1 aiman aiman  1343467 Dec  2 20:11 horse-final-desktop.png
+-rw-rw-r--   1 aiman aiman   177467 Dec  2 20:11 horse-final-mobile.png
+-rw-rw-r--   1 aiman aiman  1051816 Dec  2 20:09 horse-final.png
+-rw-rw-r--   1 aiman aiman  1083293 Dec  2 20:08 horse-hardware.png
+-rw-rw-r--   1 aiman aiman   329148 Dec  2 20:09 horse-mobile-final.png
+-rw-rw-r--   1 aiman aiman   289796 Dec  2 20:10 horse-mobile.png
+-rw-rw-r--   1 aiman aiman  1051085 Dec  2 20:09 horse-orbit.png
+-rw-rw-r--   1 aiman aiman   165154 Dec  2 19:53 horse-preview-2.png
+-rw-rw-r--   1 aiman aiman   166507 Dec  2 21:13 horse-preview.png
+-rw-rw-r--   1 aiman aiman    30071 Dec  2 19:54 horse-scene.html
+-rw-rw-r--   1 aiman aiman   880582 Dec  2 21:14 horse-shot-1.png
+-rw-rw-r--   1 aiman aiman  1004929 Dec  2 20:08 horse-side.png
+-rw-rw-r--   1 aiman aiman     6981 Dec  2 20:05 horse-template.html
+-rw-rw-r--   1 aiman aiman   330596 Dec  2 19:52 horse-v2.png
+-rw-rw-r--   1 aiman aiman  1345184 Dec  2 20:11 horse-verified-desktop.png
+-rw-rw-r--   1 aiman aiman   299747 Dec  2 20:11 horse-verified-mobile.png
+-rw-rw-r--   1 aiman aiman   640652 Dec  2 20:06 horse.png
+-rw-rw-r--   1 aiman aiman   635715 Dec  2 20:06 horse2.png
+-rw-rw-r--   1 aiman aiman    16419 Dec  2 19:49 horse_test.html
+drwxrwxr-x   2 aiman aiman       60 Dec  2 21:14 horsetest
+-rw-rw-r--   1 aiman aiman     1125 Dec  2 19:52 httpd.log
+-rw-rw-r--   1 aiman aiman   697670 Dec  2 20:28 iso_noblaze.html
+-rw-rw-r--   1 aiman aiman   121640 Dec  2 20:28 iso_noblaze.png
+-rw-rw-r--   1 aiman aiman    59070 Dec  2 20:28 iso_noblaze_crop.png
+-rw-rw-r--   1 aiman aiman   697739 Dec  2 20:28 iso_nodetails.html
+-rw-rw-r--   1 aiman aiman   121480 Dec  2 20:28 iso_nodetails.png
+-rw-rw-r--   1 aiman aiman    61114 Dec  2 20:28 iso_nodetails_crop.png
+-rw-rw-r--   1 aiman aiman      448 Dec  2 21:06 limtest.log
+-rw-rw-r--   1 aiman aiman      333 Dec  2 21:06 limtest.sh
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:17 log2.txt
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:19 log3.txt
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:19 log4.txt
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:20 log5.txt
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:22 log6.txt
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:24 log7.txt
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:26 log8.txt
+-rw-rw-r--   1 aiman aiman       53 Dec  2 20:29 log9.txt
+-rw-rw-r--   1 aiman aiman    84275 Dec  2 20:32 mobile2.png
+-rw-rw-r--   1 aiman aiman       54 Dec  2 20:32 mobile2_log.txt
+drwxr-xr-x   6 aiman aiman      180 Nov 20  2024 node-v20.18.1-linux-x64
+-rw-rw-r--   1 aiman aiman 25792116 Dec  2 21:13 node.tar.xz
+-rw-rw-r--   1 aiman aiman    41610 Dec  2 19:48 ph_0.00.png
+-rw-rw-r--   1 aiman aiman    40697 Dec  2 19:48 ph_0.15.png
+-rw-rw-r--   1 aiman aiman    41116 Dec  2 19:48 ph_0.35.png
+-rw-rw-r--   1 aiman aiman    41053 Dec  2 19:48 ph_0.50.png
+-rw-rw-r--   1 aiman aiman    38123 Dec  2 19:48 ph_0.65.png
+-rw-rw-r--   1 aiman aiman    39396 Dec  2 19:48 ph_0.85.png
+-rw-rw-r--   1 aiman aiman   205131 Dec  2 19:48 phases.png
+-rw-rw-r--   1 aiman aiman   211830 Dec  2 19:49 phases2.png
+-rw-rw-r--   1 aiman aiman   238671 Dec  2 19:49 phases3.png
+-rw-rw-r--   1 aiman aiman    43569 Dec  2 19:49 q_0.00.png
+-rw-rw-r--   1 aiman aiman    39651 Dec  2 19:49 q_0.15.png
+-rw-rw-r--   1 aiman aiman    43037 Dec  2 19:49 q_0.35.png
+-rw-rw-r--   1 aiman aiman    39614 Dec  2 19:49 q_0.50.png
+-rw-rw-r--   1 aiman aiman    43263 Dec  2 19:49 q_0.65.png
+-rw-rw-r--   1 aiman aiman    39486 Dec  2 19:49 q_0.85.png
+-rw-rw-r--   1 aiman aiman    42905 Dec  2 19:49 r_0.00.png
+-rw-rw-r--   1 aiman aiman    45336 Dec  2 19:49 r_0.20.png
+-rw-rw-r--   1 aiman aiman    43280 Dec  2 19:49 r_0.40.png
+-rw-rw-r--   1 aiman aiman    47353 Dec  2 19:49 r_0.55.png
+-rw-rw-r--   1 aiman aiman    44426 Dec  2 19:49 r_0.70.png
+-rw-rw-r--   1 aiman aiman    47021 Dec  2 19:49 r_0.90.png
+-rw-rw-r--   1 aiman aiman   138861 Dec  2 20:15 rear.png
+-rw-rw-r--   1 aiman aiman   603447 Dec  2 21:14 script_0.js
+-rw-rw-r--   1 aiman aiman    26668 Dec  2 21:14 script_1.js
+-rw-rw-r--   1 aiman aiman   147679 Dec  2 19:51 shot.png
+-rw-rw-r--   1 aiman aiman   152756 Dec  2 20:13 shot1.png
+-rw-rw-r--   1 aiman aiman   166651 Dec  2 20:17 shot2.png
+-rw-rw-r--   1 aiman aiman   161716 Dec  2 20:19 shot3.png
+-rw-rw-r--   1 aiman aiman   161134 Dec  2 20:19 shot4.png
+-rw-rw-r--   1 aiman aiman   165567 Dec  2 20:20 shot5.png
+-rw-rw-r--   1 aiman aiman   165371 Dec  2 20:22 shot6.png
+-rw-rw-r--   1 aiman aiman   165154 Dec  2 20:24 shot7.png
+-rw-rw-r--   1 aiman aiman   165605 Dec  2 20:26 shot8.png
+-rw-rw-r--   1 aiman aiman   165534 Dec  2 20:29 shot9.png
+-rw-rw-r--   1 aiman aiman   143330 Dec  2 19:52 shot_26000.png
+-rw-rw-r--   1 aiman aiman   159760 Dec  2 19:52 shot_52000.png
+-rw-rw-r--   1 aiman aiman   151435 Dec  2 19:52 shot_9000.png
+drwxrwxr-x   2 aiman aiman      160 Dec  2 20:37 shots
+-rw-rw-r--   1 aiman aiman   135130 Dec  2 20:14 side.png
+-rw-rw-r--   1 aiman aiman   698295 Dec  2 20:30 t080.html
+-rw-rw-r--   1 aiman aiman   163560 Dec  2 20:30 t080.png
+-rw-rw-r--   1 aiman aiman   603445 Dec  2 21:13 three.min.js
+-rw-rw-r--   1 aiman aiman   613740 Dec  2 20:06 three_probe.js
+-rw-rw-r--   1 aiman aiman    31036 Dec  2 20:11 trotA.html
+-rw-rw-r--   1 aiman aiman   564469 Dec  2 20:11 trotA.png
+-rw-rw-r--   1 aiman aiman    31036 Dec  2 20:11 trotB.html
+-rw-rw-r--   1 aiman aiman   564876 Dec  2 20:11 trotB.png
+-rw-rw-r--   1 aiman aiman   698663 Dec  2 20:22 ui_dom.html
+-rw-rw-r--   1 aiman aiman        0 Dec  2 20:22 ui_log.txt
+-rw-rw-r--   1 aiman aiman   638078 Dec  2 20:08 v2-default.png
+-rw-rw-r--   1 aiman aiman   613270 Dec  2 20:08 v2-front34.png
+-rw-rw-r--   1 aiman aiman   682284 Dec  2 20:08 v2-head.png
+-rw-rw-r--   1 aiman aiman   619111 Dec  2 20:08 v2-rear.png
+-rw-rw-r--   1 aiman aiman   569641 Dec  2 20:08 v2-side.png
+-rw-rw-r--   1 aiman aiman   632108 Dec  2 20:08 v3-default.png
+-rw-rw-r--   1 aiman aiman   609442 Dec  2 20:09 v3-front34.png
+-rw-rw-r--   1 aiman aiman   671084 Dec  2 20:09 v3-head.png
+-rw-rw-r--   1 aiman aiman   633302 Dec  2 20:09 v4-default.png
+-rw-rw-r--   1 aiman aiman   672944 Dec  2 20:09 v4-head.png
+-rw-rw-r--   1 aiman aiman   621241 Dec  2 20:09 v4-rear.png
+-rw-rw-r--   1 aiman aiman   566950 Dec  2 20:09 v4-side.png
+-rw-rw-r--   1 aiman aiman   636562 Dec  2 20:10 v5-default.png
+-rw-rw-r--   1 aiman aiman   678807 Dec  2 20:10 v5-head.png
+-rw-rw-r--   1 aiman aiman   697374 Dec  2 20:22 v6_front.html
+-rw-rw-r--   1 aiman aiman   121551 Dec  2 20:22 v6_front.png
+-rw-rw-r--   1 aiman aiman   697375 Dec  2 20:22 v6_rear.html
+-rw-rw-r--   1 aiman aiman   154231 Dec  2 20:22 v6_rear.png
+-rw-rw-r--   1 aiman aiman   697374 Dec  2 20:22 v6_side.html
+-rw-rw-r--   1 aiman aiman   150930 Dec  2 20:22 v6_side.png
+-rw-rw-r--   1 aiman aiman   698000 Dec  2 20:22 v6_ui.html
+-rw-rw-r--   1 aiman aiman   697744 Dec  2 20:26 v8_front.html
+-rw-rw-r--   1 aiman aiman   121975 Dec  2 20:26 v8_front.png
+-rw-rw-r--   1 aiman aiman   698293 Dec  2 20:29 v9_front.html
+-rw-rw-r--   1 aiman aiman   121610 Dec  2 20:29 v9_front.png
+-rw-rw-r--   1 aiman aiman    30621 Dec  2 20:07 view-front34.html
+-rw-rw-r--   1 aiman aiman   610099 Dec  2 20:07 view-front34.png
+-rw-rw-r--   1 aiman aiman    30622 Dec  2 20:07 view-rear.html
+-rw-rw-r--   1 aiman aiman   621684 Dec  2 20:07 view-rear.png
+-rw-rw-r--   1 aiman aiman    30621 Dec  2 20:07 view-side.html
+-rw-rw-r--   1 aiman aiman   568672 Dec  2 20:07 view-side.png
+-rw-rw-r--   1 aiman aiman    30699 Dec  2 20:08 view2-front34.html
+-rw-rw-r--   1 aiman aiman    30701 Dec  2 20:08 view2-head.html
+-rw-rw-r--   1 aiman aiman    30700 Dec  2 20:08 view2-rear.html
+-rw-rw-r--   1 aiman aiman    30699 Dec  2 20:08 view2-side.html
+-rw-rw-r--   1 aiman aiman    30744 Dec  2 20:08 view3-default.html
+-rw-rw-r--   1 aiman aiman    30742 Dec  2 20:09 view3-front34.html
+-rw-rw-r--   1 aiman aiman    30742 Dec  2 20:08 view3-head.html
+-rw-rw-r--   1 aiman aiman    30743 Dec  2 20:09 view4-default.html
+-rw-rw-r--   1 aiman aiman    30741 Dec  2 20:09 view4-head.html
+-rw-rw-r--   1 aiman aiman    30742 Dec  2 20:09 view4-rear.html
+-rw-rw-r--   1 aiman aiman    30741 Dec  2 20:09 view4-side.html
+-rw-rw-r--   1 aiman aiman    31030 Dec  2 20:10 view5-default.html
+-rw-rw-r--   1 aiman aiman    31028 Dec  2 20:10 view5-head.html
+-rw-rw-r--   1 aiman aiman   695912 Dec  2 20:14 view_front.html
+-rw-rw-r--   1 aiman aiman   695913 Dec  2 20:14 view_rear.html
+-rw-rw-r--   1 aiman aiman   695912 Dec  2 20:14 view_side.html
+> build · thinkingmachines/inkling-2-small
+I'll ignore any third-party assets and continue with my procedural build. The first render shows real issues (toy-like body, spiky mane, washed-out coat, oversized texture blades), so I'll rework the horse into a smooth sculpted form with a draped mane and richer materials:
+[0m← [0mWrite index.html
+Wrote file successfully: index.html
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-2.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "error|written" | head -10
+[111655:111655:1202/211824.169243:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x24bc003e9000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[111655:111655:1202/211824.890566:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x24bc003e9000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[111655:111655:1202/211824.982233:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x24bc003e9000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[111655:111655:1202/211825.096430:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x24bc003e9000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+950024 bytes written to file /tmp/opencode/horse-shot-2.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-2.png 
+> build · thinkingmachines/inkling-2-small
+The render is worse: coat looks sandy, body became lumpy, and the tail/blaze float. I'll fix these with targeted edits and keep verifying via screenshots.
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -477,10 +477,10 @@
+   }
+ 
+   /* ── Materials ── */
+   var coatTexture = makeCoatTexture();
+-  var coatMat = new THREE.MeshStandardMaterial({ color: 0x5b3a1e, roughness: 0.58, metalness: 0.0, map: coatTexture });
+-  var pointsMat = new THREE.MeshStandardMaterial({ color: 0x1d130d, roughness: 0.62, metalness: 0.0, map: coatTexture });
++  var coatMat = new THREE.MeshStandardMaterial({ color: 0x5b3a1e, roughness: 0.5, metalness: 0.0, map: coatTexture });
++  var pointsMat = new THREE.MeshStandardMaterial({ color: 0x241710, roughness: 0.55, metalness: 0.0, map: coatTexture });
+   var muzzleMat = new THREE.MeshStandardMaterial({ color: 0x35241a, roughness: 0.55, metalness: 0.0 });
+   var maneMat = new THREE.MeshStandardMaterial({ color: 0x1b110c, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+   var hoofMat = new THREE.MeshStandardMaterial({ color: 0x27221e, roughness: 0.32, metalness: 0.05 });
+   var eyeMat = new THREE.MeshStandardMaterial({ color: 0x120e0c, roughness: 0.05, metalness: 0.3 });
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -488,9 +488,9 @@
+   var blazeMat = new THREE.MeshStandardMaterial({ color: 0xe9e6db, roughness: 0.55, metalness: 0.0 });
+ 
+   function applyCoat(preset) {
+     if (preset === 'bay') {
+-      coatMat.color.setHex(0x5b3a1e); pointsMat.color.setHex(0x1d130d);
++      coatMat.color.setHex(0x5b3a1e); pointsMat.color.setHex(0x241710);
+       maneMat.color.setHex(0x1b110c); muzzleMat.color.setHex(0x35241a);
+     } else if (preset === 'black') {
+       coatMat.color.setHex(0x26221d); pointsMat.color.setHex(0x14100c);
+       maneMat.color.setHex(0x100d09); muzzleMat.color.setHex(0x1e1a16);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -333,9 +333,9 @@
+   /* ── Lighting ── */
+   var hemi = new THREE.HemisphereLight(0xcfe2ff, 0x46532f, 0.75);
+   scene.add(hemi);
+ 
+-  var sun = new THREE.DirectionalLight(0xffe9c4, 1.15);
++  var sun = new THREE.DirectionalLight(0xffe9c4, 1.0);
+   sun.position.set(5.5, 8.5, 4.2);
+   sun.castShadow = true;
+   sun.shadow.mapSize.set(2048, 2048);
+   sun.shadow.camera.near = 1;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -330,9 +330,9 @@
+     return new THREE.CanvasTexture(c);
+   }
+ 
+   /* ── Lighting ── */
+-  var hemi = new THREE.HemisphereLight(0xcfe2ff, 0x46532f, 0.75);
++  var hemi = new THREE.HemisphereLight(0xcfe2ff, 0x46532f, 0.6);
+   scene.add(hemi);
+ 
+   var sun = new THREE.DirectionalLight(0xffe9c4, 1.0);
+   sun.position.set(5.5, 8.5, 4.2);
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -595,20 +595,20 @@
+   /* ---- Torso: one smooth sculpted volume (chest → back → croup) ---- */
+   // Spine heights: withers 1.42, back 1.315, croup 1.355
+   // Radiuses are the half-girth; xScale flattens sides slightly, yScale deepens belly
+   var torsoPts = [
+-    new THREE.Vector3(0, 1.225, 0.615),   // breast / chest front
+-    new THREE.Vector3(0, 1.275, 0.46),    // chest
+-    new THREE.Vector3(0, 1.325, 0.27),    // behind the withers
+-    new THREE.Vector3(0, 1.325, 0.05),    // barrel mid
+-    new THREE.Vector3(0, 1.33, -0.18),    // loin
+-    new THREE.Vector3(0, 1.355, -0.42),   // croup
+-    new THREE.Vector3(0, 1.35, -0.63),    // rump rear
+-    new THREE.Vector3(0, 1.29, -0.775)    // tail set base
++    new THREE.Vector3(0, 1.185, 0.615),   // breast / chest front
++    new THREE.Vector3(0, 1.235, 0.46),    // chest
++    new THREE.Vector3(0, 1.27, 0.27),     // behind the withers
++    new THREE.Vector3(0, 1.265, 0.05),    // barrel mid
++    new THREE.Vector3(0, 1.27, -0.18),    // loin
++    new THREE.Vector3(0, 1.305, -0.42),   // croup
++    new THREE.Vector3(0, 1.30, -0.63),    // rump rear
++    new THREE.Vector3(0, 1.255, -0.775)   // tail set base
+   ];
+   function torsoRadius(t) {
+-    // full chest & barrel, slight tuck-up toward flank, deep rump
+-    var profile = [0.225, 0.285, 0.315, 0.325, 0.305, 0.315, 0.265, 0.175];
++    // deep girth, slight tuck-up to the flank, powerful round croup
++    var profile = [0.205, 0.27, 0.30, 0.315, 0.295, 0.305, 0.255, 0.165];
+     // piecewise-linear interpolation through profile control values
+     var seg = t * (profile.length - 1);
+     var i = Math.min(profile.length - 2, Math.floor(seg));
+     var f = seg - i;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -624,19 +624,18 @@
+   torsoMesh.receiveShadow = true;
+   horse.add(torsoMesh);
+ 
+   // Withers ridge (subtle, blended into the back)
+-  var withers = spherePart(0.175, 0.115, 0.21, coatMat, 0, 1.415, 0.26);
+-  withers.scale.set(0.175, 0.115, 0.21);
+-  horse.add(withers);
++  // Subtle withers ridge blended into the back
++  horse.add(spherePart(0.16, 0.085, 0.24, coatMat, 0, 1.375, 0.24));
+ 
+-  // Shoulder and hip muscle masses, deeply embedded so only the bulge reads
++  // Shoulder blades and hip muscles, deeply embedded — only the bulge reads
+   [-1, 1].forEach(function (side) {
+-    var shoulder = spherePart(0.128, 0.155, 0.15, coatMat, side * 0.185, 1.155, 0.36);
+-    shoulder.rotation.z = side * 0.18;
++    var shoulder = spherePart(0.125, 0.15, 0.16, coatMat, side * 0.165, 1.14, 0.36);
++    shoulder.rotation.z = side * 0.15;
+     horse.add(shoulder);
+-    var hip = spherePart(0.148, 0.155, 0.175, coatMat, side * 0.185, 1.21, -0.43);
+-    hip.rotation.z = side * -0.15;
++    var hip = spherePart(0.14, 0.148, 0.185, coatMat, side * 0.168, 1.19, -0.44);
++    hip.rotation.z = side * -0.12;
+     horse.add(hip);
+   });
+ 
+   /* ---- Neck: clean crest, laterally flattened, elegant arch ---- */
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -672,9 +672,9 @@
+     return mesh;
+   }
+ 
+   // Cheek / jowl fullness
+-  addToHead(spherePart(0.088, 0.085, 0.105, coatMat, 0, 1.50, 0.83), 0, 1.50, 0.83);
++  addToHead(spherePart(0.082, 0.078, 0.098, coatMat, 0, 1.505, 0.845), 0, 1.505, 0.845);
+ 
+   // Cranium (poll) — slightly wedge-shaped
+   var cranium = spherePart(0.095, 0.096, 0.115, coatMat, 0, 1.615, 0.86);
+   cranium.scale.set(0.088, 0.088, 0.105);
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -746,11 +746,11 @@
+   forelock.rotation.x = -0.55;
+   addToHead(forelock, 0.003, 1.662, 0.862);
+ 
+   // White blaze down the face (positioned on the face surface)
+-  var faceDir = new THREE.Vector3(0, -0.348, 0.351).normalize();
+-  var faceNormal = new THREE.Vector3(0, 0.711, 0.703).normalize();
+-  var blazeCenter = new THREE.Vector3(0, 1.455, 0.969).addScaledVector(faceNormal, 0.057);
++  var faceDir = new THREE.Vector3(0, -0.79, 0.61).normalize();
++  var faceNormal = new THREE.Vector3(0, 0.612, 0.791).normalize();
++  var blazeCenter = new THREE.Vector3(0, 1.50, 0.94).addScaledVector(faceNormal, 0.058);
+   var blaze = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), blazeMat);
+   blaze.scale.set(0.0135, 0.075, 0.0135);
+   blaze.quaternion.setFromUnitVectors(UP, faceDir);
+   addToHead(blaze, blazeCenter.x, blazeCenter.y, blazeCenter.z);
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -864,18 +864,19 @@
+   horse.add(foreSock);
+ 
+   /* ---- Tail: slim dock, flowing waves, pivoted for sway ---- */
+   var tailGroup = new THREE.Group();
+-  var DOCK = new THREE.Vector3(0, 1.295, -0.70);
++  var DOCK = new THREE.Vector3(0, 1.295, -0.775);
+   tailGroup.position.copy(DOCK);
+   var tailMesh = new THREE.Mesh(
+     taperedTube([
+-      new THREE.Vector3(0, 0.015, -0.02),
+-      new THREE.Vector3(0, -0.06, -0.115),
+-      new THREE.Vector3(0, -0.165, -0.19),
+-      new THREE.Vector3(0, -0.30, -0.225),
+-      new THREE.Vector3(0, -0.435, -0.205),
+-      new THREE.Vector3(0, -0.565, -0.145),
++      new THREE.Vector3(0, 0.035, 0.015),
++      new THREE.Vector3(0, -0.03, -0.045),
++      new THREE.Vector3(0, -0.115, -0.115),
++      new THREE.Vector3(0, -0.235, -0.17),
++      new THREE.Vector3(0, -0.355, -0.20),
++      new THREE.Vector3(0, -0.475, -0.185),
++      new THREE.Vector3(0, -0.585, -0.135),
+       new THREE.Vector3(0, -0.685, -0.065)
+     ], function (t) {
+       return Math.max(0.006, 0.030 + 0.048 * Math.sin(Math.PI * Math.min(1, 0.14 + t * 0.92)) - 0.024 * Math.pow(t, 2.0));
+     }, 42, 14, 0.9, 1.0),
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -770,9 +770,9 @@
+   (function buildMane() {
+     var N = 60;
+     var positions = [], uvs = [], indices = [];
+     // Direction the hair falls: out to the horse's right side, hanging down and back
+-    var fallDir = new THREE.Vector3(0.55, -0.78, -0.28).normalize();
++    var fallDir = new THREE.Vector3(0.72, -0.62, -0.30).normalize();
+     for (var i = 0; i <= N; i++) {
+       var t = i / N;
+       var env = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0.001, t))), 0.6);
+       var base = crestCurve.getPointAt(t);
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-3.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written" | head -3
+937310 bytes written to file /tmp/opencode/horse-shot-3.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-3.png 
+> build · thinkingmachines/inkling-2-small
+Let me crop the mid-body region to check those white artifacts:
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-3.png')
+print(im.size)
+# mid-body region around the horse (roughly x 550-1000, y 380-700)
+im.crop((550, 360, 1050, 720)).resize((1000, 720)).save('/tmp/opencode/crop-body.png')
+" 2>&1 || pip list 2>/dev/null | grep -i pil
+(1400, 900)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-body.png 
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -624,20 +624,9 @@
+   torsoMesh.receiveShadow = true;
+   horse.add(torsoMesh);
+ 
+   // Withers ridge (subtle, blended into the back)
+-  // Subtle withers ridge blended into the back
+-  horse.add(spherePart(0.16, 0.085, 0.24, coatMat, 0, 1.375, 0.24));
+ 
+-  // Shoulder blades and hip muscles, deeply embedded — only the bulge reads
+-  [-1, 1].forEach(function (side) {
+-    var shoulder = spherePart(0.125, 0.15, 0.16, coatMat, side * 0.165, 1.14, 0.36);
+-    shoulder.rotation.z = side * 0.15;
+-    horse.add(shoulder);
+-    var hip = spherePart(0.14, 0.148, 0.185, coatMat, side * 0.168, 1.19, -0.44);
+-    hip.rotation.z = side * -0.12;
+-    horse.add(hip);
+-  });
+ 
+   /* ---- Neck: clean crest, laterally flattened, elegant arch ---- */
+   var neckPts = [
+     new THREE.Vector3(0, 1.16, 0.45),
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -330,11 +330,16 @@
+     return new THREE.CanvasTexture(c);
+   }
+ 
+   /* ── Lighting ── */
+-  var hemi = new THREE.HemisphereLight(0xcfe2ff, 0x46532f, 0.6);
++  var hemi = new THREE.HemisphereLight(0xcfe2ff, 0x5d6a3e, 0.85);
+   scene.add(hemi);
+ 
++  // Soft up-fill so the underside doesn't go black
++  var upFill = new THREE.DirectionalLight(0xe8e2d0, 0.22);
++  upFill.position.set(0.5, -2.5, 1.5);
++  scene.add(upFill);
++
+   var sun = new THREE.DirectionalLight(0xffe9c4, 1.0);
+   sun.position.set(5.5, 8.5, 4.2);
+   sun.castShadow = true;
+   sun.shadow.mapSize.set(2048, 2048);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -458,9 +458,9 @@
+     tree.rotation.y = rand() * Math.PI * 2;
+     scene.add(tree);
+   });
+ 
+-  var rockMat = new THREE.MeshStandardMaterial({ color: 0x77766e, roughness: 0.95, flatShading: true });
++  var rockMat = new THREE.MeshStandardMaterial({ color: 0x5b5a53, roughness: 0.95, flatShading: true });
+   [[2.9, -1.6, 0.28], [-3.6, 1.3, 0.21], [4.6, 2.8, 0.4], [-2.2, -4.3, 0.17]].forEach(function (rDef) {
+     var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rDef[2], 0), rockMat);
+     rock.position.set(rDef[0], rDef[2] * 0.55, rDef[1]);
+     rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -862,18 +862,18 @@
+   var DOCK = new THREE.Vector3(0, 1.295, -0.775);
+   tailGroup.position.copy(DOCK);
+   var tailMesh = new THREE.Mesh(
+     taperedTube([
+-      new THREE.Vector3(0, 0.035, 0.015),
+-      new THREE.Vector3(0, -0.03, -0.045),
+-      new THREE.Vector3(0, -0.115, -0.115),
+-      new THREE.Vector3(0, -0.235, -0.17),
+-      new THREE.Vector3(0, -0.355, -0.20),
+-      new THREE.Vector3(0, -0.475, -0.185),
+-      new THREE.Vector3(0, -0.585, -0.135),
+-      new THREE.Vector3(0, -0.685, -0.065)
++      new THREE.Vector3(0, 0.035, 0.01),
++      new THREE.Vector3(0, -0.03, -0.03),
++      new THREE.Vector3(0, -0.115, -0.075),
++      new THREE.Vector3(0, -0.235, -0.11),
++      new THREE.Vector3(0, -0.355, -0.125),
++      new THREE.Vector3(0, -0.475, -0.115),
++      new THREE.Vector3(0, -0.585, -0.075),
++      new THREE.Vector3(0, -0.685, -0.025)
+     ], function (t) {
+-      return Math.max(0.006, 0.030 + 0.048 * Math.sin(Math.PI * Math.min(1, 0.14 + t * 0.92)) - 0.024 * Math.pow(t, 2.0));
++      return Math.max(0.006, 0.034 + 0.054 * Math.sin(Math.PI * Math.min(1, 0.14 + t * 0.92)) - 0.026 * Math.pow(t, 2.0));
+     }, 42, 14, 0.9, 1.0),
+     maneMat
+   );
+   tailMesh.castShadow = true;
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-4.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written" | head -3
+943309 bytes written to file /tmp/opencode/horse-shot-4.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-4.png 
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-4.png')
+im.crop((520, 330, 900, 760)).resize((1140, 1290)).save('/tmp/opencode/crop-body-2.png')
+im.crop((450, 250, 820, 620)).resize((1110, 1110)).save('/tmp/opencode/crop-head-2.png')
+"
+(no output)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-body-2.png 
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-head-2.png 
+> build · thinkingmachines/inkling-2-small
+[93m[1m! [0mretrying (attempt 2): EPROTO: The TLS handshake failed. Does the server speak TLS on this port?
+The limbs render like flat slabs — I need a close-up to diagnose. Let me create a temporary debug copy with a tight camera:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && sed -e 's/camera.position.set(3.65, 1.72, 4.85);/camera.position.set(0.35, 1.05, 2.75);/' -e 's/controls.target.set(0, 1.03, 0);/controls.target.set(0, 0.95, 0.30);/' index.html > /tmp/opencode/debug-limbs.html && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1100,900 --screenshot=/tmp/opencode/debug-limbs.png "file:///tmp/opencode/debug-limbs.html" 2>&1 | grep -Ei written
+692703 bytes written to file /tmp/opencode/debug-limbs.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/debug-limbs.png 
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/debug-limbs.png')
+im.crop((350, 250, 700, 700)).resize((700, 900)).save('/tmp/opencode/crop-chest.png')
+im.crop((430, 0, 720, 330)).resize((580, 660)).save('/tmp/opencode/crop-face.png')
+"
+(no output)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-chest.png 
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-face.png 
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -505,19 +505,23 @@
+     }
+   }
+ 
+   /* ── Geometry helpers ── */
++  // Parallel-transport tube: cross-section axes are fixed by the world X axis,
++  // so tubes that live in the YZ plane never twist.
+   function taperedTube(points, radiusFn, tubularSegments, radialSegments, xScale, yScale) {
+     tubularSegments = tubularSegments || 48;
+     radialSegments = radialSegments || 18;
+     xScale = xScale || 1; yScale = yScale || 1;
+     var curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+-    var frames = curve.computeFrenetFrames(tubularSegments, false);
++    var XA = new THREE.Vector3(1, 0, 0);
+     var positions = [], normals = [], uvs = [], indices = [];
+     for (var i = 0; i <= tubularSegments; i++) {
+       var t = i / tubularSegments;
+       var p = curve.getPointAt(t);
+-      var N = frames.normals[i], B = frames.binormals[i];
++      var T = curve.getTangentAt(t).normalize();
++      var N = XA.clone().addScaledVector(T, -XA.dot(T)).normalize(); // width axis (world X perp to tangent)
++      var B = new THREE.Vector3().crossVectors(T, N).normalize();   // height axis, up-ish
+       var r = Math.max(0.004, radiusFn(t));
+       var ax = r * xScale, ay = r * yScale;
+       for (var j = 0; j <= radialSegments; j++) {
+         var theta = (j / radialSegments) * Math.PI * 2;
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -601,10 +601,9 @@
+    * ────────────────────────────────────────────────────────── */
+   var horse = new THREE.Group();
+ 
+   /* ---- Torso: one smooth sculpted volume (chest → back → croup) ---- */
+-  // Spine heights: withers 1.42, back 1.315, croup 1.355
+-  // Radiuses are the half-girth; xScale flattens sides slightly, yScale deepens belly
++  // Radiuses are the half-girth; xScale = half width, yScale = half height (depth)
+   var torsoPts = [
+     new THREE.Vector3(0, 1.185, 0.615),   // breast / chest front
+     new THREE.Vector3(0, 1.235, 0.46),    // chest
+     new THREE.Vector3(0, 1.27, 0.27),     // behind the withers
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -624,9 +624,9 @@
+     f = f * f * (3 - 2 * f);
+     return profile[i] + (profile[i + 1] - profile[i]) * f;
+   }
+   var torsoMesh = new THREE.Mesh(
+-    taperedTube(torsoPts, torsoRadius, 56, 26, 0.94, 1.06),
++    taperedTube(torsoPts, torsoRadius, 56, 26, 0.72, 1.28),
+     coatMat
+   );
+   torsoMesh.castShadow = true;
+   torsoMesh.receiveShadow = true;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -646,10 +646,10 @@
+     new THREE.Vector3(0, 1.635, 0.875)
+   ];
+   var neckMesh = new THREE.Mesh(
+     taperedTube(neckPts, function (t) {
+-      return 0.178 - 0.098 * Math.pow(t, 0.9);
+-    }, 48, 22, 0.68, 1.0),
++      return 0.185 - 0.105 * Math.pow(t, 0.9);
++    }, 48, 22, 0.62, 1.0),
+     coatMat
+   );
+   neckMesh.castShadow = true;
+   neckMesh.receiveShadow = true;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -687,10 +687,10 @@
+     new THREE.Vector3(0, 1.272, 1.20)
+   ].map(function (p) { return p.sub(HEAD_PIVOT); });
+   var faceMesh = new THREE.Mesh(
+     taperedTube(facePts, function (t) {
+-      return 0.084 - 0.043 * Math.pow(t, 0.85);
+-    }, 44, 20, 0.78, 0.92),
++      return 0.092 - 0.048 * Math.pow(t, 0.85);
++    }, 44, 20, 0.70, 0.92),
+     coatMat
+   );
+   faceMesh.castShadow = true;
+   faceMesh.receiveShadow = true;
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -745,11 +745,11 @@
+ 
+   // White blaze down the face (positioned on the face surface)
+   var faceDir = new THREE.Vector3(0, -0.79, 0.61).normalize();
+   var faceNormal = new THREE.Vector3(0, 0.612, 0.791).normalize();
+-  var blazeCenter = new THREE.Vector3(0, 1.50, 0.94).addScaledVector(faceNormal, 0.058);
++  var blazeCenter = new THREE.Vector3(0, 1.505, 0.945).addScaledVector(faceNormal, 0.060);
+   var blaze = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), blazeMat);
+-  blaze.scale.set(0.0135, 0.075, 0.0135);
++  blaze.scale.set(0.0155, 0.075, 0.0155);
+   blaze.quaternion.setFromUnitVectors(UP, faceDir);
+   addToHead(blaze, blazeCenter.x, blazeCenter.y, blazeCenter.z);
+ 
+   horse.add(headGroup);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -696,10 +696,10 @@
+   faceMesh.receiveShadow = true;
+   headGroup.add(faceMesh);
+ 
+   // Muzzle (dark, soft) + chin
+-  addToHead(spherePart(0.052, 0.048, 0.062, muzzleMat, 0, 1.272, 1.215), 0, 1.272, 1.215);
+-  addToHead(spherePart(0.026, 0.020, 0.030, muzzleMat, 0, 1.241, 1.215), 0, 1.241, 1.215);
++  addToHead(spherePart(0.049, 0.045, 0.058, muzzleMat, 0, 1.273, 1.212), 0, 1.273, 1.212);
++  addToHead(spherePart(0.024, 0.018, 0.028, muzzleMat, 0, 1.243, 1.212), 0, 1.243, 1.212);
+ 
+   // Nostrils
+   [-1, 1].forEach(function (side) {
+     var nostril = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), new THREE.MeshStandardMaterial({ color: 0x150f0b, roughness: 0.8 }));
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -338,9 +338,9 @@
+   var upFill = new THREE.DirectionalLight(0xe8e2d0, 0.22);
+   upFill.position.set(0.5, -2.5, 1.5);
+   scene.add(upFill);
+ 
+-  var sun = new THREE.DirectionalLight(0xffe9c4, 1.0);
++  var sun = new THREE.DirectionalLight(0xfff0d6, 0.95);
+   sun.position.set(5.5, 8.5, 4.2);
+   sun.castShadow = true;
+   sun.shadow.mapSize.set(2048, 2048);
+   sun.shadow.camera.near = 1;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -874,9 +874,9 @@
+       new THREE.Vector3(0, -0.475, -0.115),
+       new THREE.Vector3(0, -0.585, -0.075),
+       new THREE.Vector3(0, -0.685, -0.025)
+     ], function (t) {
+-      return Math.max(0.006, 0.034 + 0.054 * Math.sin(Math.PI * Math.min(1, 0.14 + t * 0.92)) - 0.026 * Math.pow(t, 2.0));
++      return Math.max(0.006, 0.030 + 0.047 * Math.sin(Math.PI * Math.min(1, 0.14 + t * 0.92)) - 0.022 * Math.pow(t, 2.0));
+     }, 42, 14, 0.9, 1.0),
+     maneMat
+   );
+   tailMesh.castShadow = true;
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-5.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"
+942902 bytes written to file /tmp/opencode/horse-shot-5.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-5.png 
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -612,18 +612,25 @@
+     new THREE.Vector3(0, 1.305, -0.42),   // croup
+     new THREE.Vector3(0, 1.30, -0.63),    // rump rear
+     new THREE.Vector3(0, 1.255, -0.775)   // tail set base
+   ];
++  // Catmull-Rom through control radii — smooth everywhere, no flat strakes
++  function catmullRom(p0, p1, p2, p3, u) {
++    var u2 = u * u, u3 = u2 * u;
++    return 0.5 * ((2 * p1) + (-p0 + p2) * u +
++      (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
++      (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
++  }
++  var torsoProfile = [0.205, 0.272, 0.302, 0.316, 0.296, 0.306, 0.256, 0.165];
+   function torsoRadius(t) {
+-    // deep girth, slight tuck-up to the flank, powerful round croup
+-    var profile = [0.205, 0.27, 0.30, 0.315, 0.295, 0.305, 0.255, 0.165];
+-    // piecewise-linear interpolation through profile control values
+-    var seg = t * (profile.length - 1);
+-    var i = Math.min(profile.length - 2, Math.floor(seg));
+-    var f = seg - i;
+-    // smoothstep for organic transitions
+-    f = f * f * (3 - 2 * f);
+-    return profile[i] + (profile[i + 1] - profile[i]) * f;
++    var seg = t * (torsoProfile.length - 1);
++    var i = Math.min(torsoProfile.length - 2, Math.floor(seg));
++    var u = seg - i;
++    var p0 = torsoProfile[Math.max(0, i - 1)];
++    var p1 = torsoProfile[i];
++    var p2 = torsoProfile[i + 1];
++    var p3 = torsoProfile[Math.min(torsoProfile.length - 1, i + 2)];
++    return Math.max(0.02, catmullRom(p0, p1, p2, p3, u));
+   }
+   var torsoMesh = new THREE.Mesh(
+     taperedTube(torsoPts, torsoRadius, 56, 26, 0.72, 1.28),
+     coatMat
+
+> build · thinkingmachines/inkling-2-small
+Now the leg embedding fix and torso proportions recalibration (the 1.28 height scale was too tall):
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -631,9 +631,9 @@
+     var p3 = torsoProfile[Math.min(torsoProfile.length - 1, i + 2)];
+     return Math.max(0.02, catmullRom(p0, p1, p2, p3, u));
+   }
+   var torsoMesh = new THREE.Mesh(
+-    taperedTube(torsoPts, torsoRadius, 56, 26, 0.72, 1.28),
++    taperedTube(torsoPts, torsoRadius, 56, 26, 0.74, 0.97),
+     coatMat
+   );
+   torsoMesh.castShadow = true;
+   torsoMesh.receiveShadow = true;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -828,10 +828,10 @@
+ 
+   function buildHindLeg(side, sockHeight) {
+     var g = new THREE.Group();
+     var sx = side * 0.178;
+-    // Thigh — femur angled forward, stifle ahead of the hip
+-    g.add(limbSegment(new THREE.Vector3(sx, 1.30, -0.47), new THREE.Vector3(sx + side * 0.016, 0.885, -0.315), 0.118, 0.062, coatMat, 16));
++    // Thigh — embedded in the barrel so it emerges smoothly, stifle ahead of the hip
++    g.add(limbSegment(new THREE.Vector3(sx * 0.9, 1.17, -0.44), new THREE.Vector3(sx + side * 0.016, 0.885, -0.315), 0.105, 0.062, coatMat, 16));
+     // Stifle joint
+     g.add(joint(new THREE.Vector3(sx + side * 0.016, 0.875, -0.310), 0.060, coatMat));
+     // Gaskin back to the hock
+     g.add(limbSegment(new THREE.Vector3(sx + side * 0.016, 0.862, -0.318), new THREE.Vector3(sx + side * 0.008, 0.425, -0.545), 0.058, 0.036, coatMat, 14));
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-6.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-6.png')
+im.crop((480, 260, 920, 780)).resize((880, 1040)).save('/tmp/opencode/crop-6.png')
+"
+942605 bytes written to file /tmp/opencode/horse-shot-6.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-6.png 
+> build · thinkingmachines/inkling-2-small
+Let me zoom to pixel level on the slab-like forelimb to understand what's actually rendering:
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/crop-6.png')
+# crop-6 was 880x1040 representing (480,260)-(920,780) of original; forearm slab around x=480-560,y=430-750 in crop coords
+im.crop((470, 420, 590, 780)).resize((360, 1080)).save('/tmp/opencode/crop-slab.png')
+"
+(no output)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-slab.png 
+> build · thinkingmachines/inkling-2-small
+The limbs actually shade smoothly now (the "slab" was mostly crop artifacts), but the mane still zigzags and the blaze floats. Fixing those plus coat depth:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && grep -n "blaze" index.html | head; grep -n "fallDir\|strand\|tip.x\|tip.z" index.html | head
+493:  var blazeMat = new THREE.MeshStandardMaterial({ color: 0xe9e6db, roughness: 0.55, metalness: 0.0 });
+753:  // White blaze down the face (positioned on the face surface)
+756:  var blazeCenter = new THREE.Vector3(0, 1.505, 0.945).addScaledVector(faceNormal, 0.060);
+757:  var blaze = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), blazeMat);
+758:  blaze.scale.set(0.0155, 0.075, 0.0155);
+759:  blaze.quaternion.setFromUnitVectors(UP, faceDir);
+760:  addToHead(blaze, blazeCenter.x, blazeCenter.y, blazeCenter.z);
+778:    var fallDir = new THREE.Vector3(0.72, -0.62, -0.30).normalize();
+784:      var strand = 0.055 + 0.075 * env + 0.018 * Math.sin(t * 26 + 0.8) * env + 0.010 * Math.sin(t * 11 + 2.0);
+785:      var tip = base.clone().addScaledVector(fallDir, Math.max(0.02, strand));
+786:      tip.x += 0.018 * Math.sin(t * 34 + 1.3) * env;
+787:      tip.z += 0.012 * Math.sin(t * 21 + 0.4) * env;
+788:      positions.push(base.x, base.y, base.z, tip.x, tip.y, tip.z);
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -749,16 +749,45 @@
+   forelock.scale.set(0.028, 0.048, 0.027);
+   forelock.rotation.x = -0.55;
+   addToHead(forelock, 0.003, 1.662, 0.862);
+ 
+-  // White blaze down the face (positioned on the face surface)
+-  var faceDir = new THREE.Vector3(0, -0.79, 0.61).normalize();
+-  var faceNormal = new THREE.Vector3(0, 0.612, 0.791).normalize();
+-  var blazeCenter = new THREE.Vector3(0, 1.505, 0.945).addScaledVector(faceNormal, 0.060);
+-  var blaze = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), blazeMat);
+-  blaze.scale.set(0.0155, 0.075, 0.0155);
+-  blaze.quaternion.setFromUnitVectors(UP, faceDir);
+-  addToHead(blaze, blazeCenter.x, blazeCenter.y, blazeCenter.z);
++  // White blaze down the face: a thin curved ribbon lying directly on the
++  // face tube surface (offset 3% past the local face radius — always attached)
++  (function buildBlaze() {
++    var ridgePts = [
++      new THREE.Vector3(0, 1.612, 0.858),
++      new THREE.Vector3(0, 1.552, 0.902),
++      new THREE.Vector3(0, 1.465, 0.972),
++      new THREE.Vector3(0, 1.378, 1.049),
++      new THREE.Vector3(0, 1.315, 1.123),
++      new THREE.Vector3(0, 1.283, 1.182)
++    ];
++    var ridge = new THREE.CatmullRomCurve3(ridgePts, false, 'centripetal');
++    var N = 30, halfW = 0.0155, lift = 0.006;
++    var positions = [], uvs = [], indices = [];
++    for (var i = 0; i <= N; i++) {
++      var t = i / N;
++      var p = ridge.getPointAt(t);
++      var faceR = (0.092 - 0.048 * Math.pow(t, 0.85)) * 0.92 + lift; // local face half-height + lift
++      var top = p.clone(); top.y += faceR;
++      positions.push(top.x - halfW, top.y, top.z, top.x + halfW, top.y, top.z);
++      uvs.push(0, t, 1, t);
++      if (i < N) {
++        var a = i * 2;
++        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
++      }
++    }
++    // taper the ends by collapsing width at the very tips
++    var geo = new THREE.BufferGeometry();
++    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
++    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
++    geo.setIndex(indices);
++    geo.computeVertexNormals();
++    var blazeMesh = new THREE.Mesh(geo, blazeMat);
++    blazeMesh.material.side = THREE.DoubleSide;
++    blazeMesh.position.sub(HEAD_PIVOT);
++    headGroup.add(blazeMesh);
++  })();
+ 
+   horse.add(headGroup);
+ 
+   /* ---- Mane: curtain of hair draped along the crest, swept to one side ---- */
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -806,15 +806,18 @@
+     // Direction the hair falls: out to the horse's right side, hanging down and back
+     var fallDir = new THREE.Vector3(0.72, -0.62, -0.30).normalize();
+     for (var i = 0; i <= N; i++) {
+       var t = i / N;
+-      var env = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0.001, t))), 0.6);
++      var env = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0.001, t))), 0.55);
+       var base = crestCurve.getPointAt(t);
+       base.y += 0.006;
+-      var strand = 0.055 + 0.075 * env + 0.018 * Math.sin(t * 26 + 0.8) * env + 0.010 * Math.sin(t * 11 + 2.0);
+-      var tip = base.clone().addScaledVector(fallDir, Math.max(0.02, strand));
+-      tip.x += 0.018 * Math.sin(t * 34 + 1.3) * env;
+-      tip.z += 0.012 * Math.sin(t * 21 + 0.4) * env;
++      // Gentle layered waves — slow-varying only, never zagged
++      var s = 0.062 + 0.082 * env
++        + 0.014 * Math.sin(t * 7.0 + 0.8) * env
++        + 0.008 * Math.sin(t * 15.0 + 2.3) * env;
++      var tip = base.clone().addScaledVector(fallDir, Math.max(0.02, s));
++      tip.x += 0.010 * Math.sin(t * 9.0 + 1.1) * env;
++      tip.z += 0.008 * Math.sin(t * 6.0 + 0.5) * env;
+       positions.push(base.x, base.y, base.z, tip.x, tip.y, tip.z);
+       uvs.push(0, t, 1, t);
+       if (i < N) {
+         var a = i * 2;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -482,9 +482,9 @@
+   }
+ 
+   /* ── Materials ── */
+   var coatTexture = makeCoatTexture();
+-  var coatMat = new THREE.MeshStandardMaterial({ color: 0x5b3a1e, roughness: 0.5, metalness: 0.0, map: coatTexture });
++  var coatMat = new THREE.MeshStandardMaterial({ color: 0x4a2c12, roughness: 0.46, metalness: 0.0, map: coatTexture });
+   var pointsMat = new THREE.MeshStandardMaterial({ color: 0x241710, roughness: 0.55, metalness: 0.0, map: coatTexture });
+   var muzzleMat = new THREE.MeshStandardMaterial({ color: 0x35241a, roughness: 0.55, metalness: 0.0 });
+   var maneMat = new THREE.MeshStandardMaterial({ color: 0x1b110c, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+   var hoofMat = new THREE.MeshStandardMaterial({ color: 0x27221e, roughness: 0.32, metalness: 0.05 });
+
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -493,9 +493,9 @@
+   var blazeMat = new THREE.MeshStandardMaterial({ color: 0xe9e6db, roughness: 0.55, metalness: 0.0 });
+ 
+   function applyCoat(preset) {
+     if (preset === 'bay') {
+-      coatMat.color.setHex(0x5b3a1e); pointsMat.color.setHex(0x241710);
++      coatMat.color.setHex(0x4a2c12); pointsMat.color.setHex(0x241710);
+       maneMat.color.setHex(0x1b110c); muzzleMat.color.setHex(0x35241a);
+     } else if (preset === 'black') {
+       coatMat.color.setHex(0x26221d); pointsMat.color.setHex(0x14100c);
+       maneMat.color.setHex(0x100d09); muzzleMat.color.setHex(0x1e1a16);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -133,9 +133,9 @@
+   <div class="divider"></div>
+   <div class="group-label">Coat</div>
+   <div class="coat-row">
+     <button class="coat-btn active" data-coat="bay">
+-      <span class="coat-swatch" style="background:#5b3a1e"></span>
++      <span class="coat-swatch" style="background:#4a2c12"></span>
+       <span class="coat-name">Bay</span>
+     </button>
+     <button class="coat-btn" data-coat="black">
+       <span class="coat-swatch" style="background:#26221d"></span>
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-7.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-7.png')
+im.crop((430, 180, 850, 620)).resize((840, 880)).save('/tmp/opencode/crop-7.png')
+"
+943102 bytes written to file /tmp/opencode/horse-shot-7.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-7.png 
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-7.png 
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -861,9 +861,9 @@
+   function buildHindLeg(side, sockHeight) {
+     var g = new THREE.Group();
+     var sx = side * 0.178;
+     // Thigh — embedded in the barrel so it emerges smoothly, stifle ahead of the hip
+-    g.add(limbSegment(new THREE.Vector3(sx * 0.9, 1.17, -0.44), new THREE.Vector3(sx + side * 0.016, 0.885, -0.315), 0.105, 0.062, coatMat, 16));
++    g.add(limbSegment(new THREE.Vector3(sx * 0.85, 1.175, -0.445), new THREE.Vector3(sx + side * 0.016, 0.885, -0.315), 0.088, 0.056, coatMat, 16));
+     // Stifle joint
+     g.add(joint(new THREE.Vector3(sx + side * 0.016, 0.875, -0.310), 0.060, coatMat));
+     // Gaskin back to the hock
+     g.add(limbSegment(new THREE.Vector3(sx + side * 0.016, 0.862, -0.318), new THREE.Vector3(sx + side * 0.008, 0.425, -0.545), 0.058, 0.036, coatMat, 14));
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -683,9 +683,11 @@
+   var cranium = spherePart(0.095, 0.096, 0.115, coatMat, 0, 1.615, 0.86);
+   cranium.scale.set(0.088, 0.088, 0.105);
+   addToHead(cranium, 0, 1.615, 0.86);
+ 
+-  // Face: near-straight, tapered, gently dished — from forehead to muzzle
++  // Face: tapered wedge. The front of the face is NOT a straight cone — a real
++  // equine face widens across the forehead and tapers to the muzzle.
++  // We build it as two blended tubes: a broad forehead wedge + narrow nasal plane.
+   var facePts = [
+     new THREE.Vector3(0, 1.62, 0.85),
+     new THREE.Vector3(0, 1.545, 0.905),
+     new THREE.Vector3(0, 1.455, 0.975),
+
+> build · thinkingmachines/inkling-2-small
+Now the important one — the back is croup-high with a buried withers ridge. Let me recompute the torso spine so the withers are the highest point and the croup slopes correctly, and fix the blaze to use the true face frame:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -602,17 +602,18 @@
+   var horse = new THREE.Group();
+ 
+   /* ---- Torso: one smooth sculpted volume (chest → back → croup) ---- */
+   // Radiuses are the half-girth; xScale = half width, yScale = half height (depth)
++  // Spine Y tuned so withers are the highest point; croup slopes downward behind
+   var torsoPts = [
+-    new THREE.Vector3(0, 1.185, 0.615),   // breast / chest front
+-    new THREE.Vector3(0, 1.235, 0.46),    // chest
+-    new THREE.Vector3(0, 1.27, 0.27),     // behind the withers
+-    new THREE.Vector3(0, 1.265, 0.05),    // barrel mid
+-    new THREE.Vector3(0, 1.27, -0.18),    // loin
+-    new THREE.Vector3(0, 1.305, -0.42),   // croup
+-    new THREE.Vector3(0, 1.30, -0.63),    // rump rear
+-    new THREE.Vector3(0, 1.255, -0.775)   // tail set base
++    new THREE.Vector3(0, 1.19, 0.615),    // breast / chest front
++    new THREE.Vector3(0, 1.245, 0.46),    // chest
++    new THREE.Vector3(0, 1.285, 0.27),    // withers station (highest)
++    new THREE.Vector3(0, 1.27, 0.05),     // barrel mid
++    new THREE.Vector3(0, 1.265, -0.18),   // loin
++    new THREE.Vector3(0, 1.235, -0.42),   // croup
++    new THREE.Vector3(0, 1.245, -0.63),   // rump rear
++    new THREE.Vector3(0, 1.21, -0.775)    // tail set base
+   ];
+   // Catmull-Rom through control radii — smooth everywhere, no flat strakes
+   function catmullRom(p0, p1, p2, p3, u) {
+     var u2 = u * u, u3 = u2 * u;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -638,8 +638,9 @@
+   );
+   torsoMesh.castShadow = true;
+   torsoMesh.receiveShadow = true;
+   horse.add(torsoMesh);
++  // Note: withers hump is formed by the raised spine point above; no extra ridge blob
+ 
+   // Withers ridge (subtle, blended into the back)
+ 
+ 
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -645,9 +645,9 @@
+ 
+ 
+   /* ---- Neck: clean crest, laterally flattened, elegant arch ---- */
+   var neckPts = [
+-    new THREE.Vector3(0, 1.16, 0.45),
++    new THREE.Vector3(0, 1.22, 0.45),
+     new THREE.Vector3(0, 1.245, 0.50),
+     new THREE.Vector3(0, 1.345, 0.565),
+     new THREE.Vector3(0, 1.445, 0.635),
+     new THREE.Vector3(0, 1.535, 0.715),
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -904,9 +904,9 @@
+   horse.add(foreSock);
+ 
+   /* ---- Tail: slim dock, flowing waves, pivoted for sway ---- */
+   var tailGroup = new THREE.Group();
+-  var DOCK = new THREE.Vector3(0, 1.295, -0.775);
++  var DOCK = new THREE.Vector3(0, 1.26, -0.72);
+   tailGroup.position.copy(DOCK);
+   var tailMesh = new THREE.Mesh(
+     taperedTube([
+       new THREE.Vector3(0, 0.035, 0.01),
+
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead index.html [90m[limit=70, offset=712][0m
+> build · thinkingmachines/inkling-2-small
+[93m[1m! [0mretrying (attempt 2): EPROTO: The TLS handshake failed. Does the server speak TLS on this port?
+[0m→ [0mRead index.html [90m[limit=30, offset=782][0m
+> build · thinkingmachines/inkling-2-small
+The blaze still uses a wrong offset direction. I'll rewrite it to follow the face tube's true frames, and run a colored-part test to identify the thin white arc artifacts under the chest:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -756,32 +756,40 @@
+ 
+   // White blaze down the face: a thin curved ribbon lying directly on the
+   // face tube surface (offset 3% past the local face radius — always attached)
+   (function buildBlaze() {
+-    var ridgePts = [
+-      new THREE.Vector3(0, 1.612, 0.858),
+-      new THREE.Vector3(0, 1.552, 0.902),
+-      new THREE.Vector3(0, 1.465, 0.972),
+-      new THREE.Vector3(0, 1.378, 1.049),
+-      new THREE.Vector3(0, 1.315, 1.123),
+-      new THREE.Vector3(0, 1.283, 1.182)
+-    ];
+-    var ridge = new THREE.CatmullRomCurve3(ridgePts, false, 'centripetal');
+-    var N = 30, halfW = 0.0155, lift = 0.006;
++    // Recompute the face tube's own centerline frames so the ribbon hugs the
++    // actual surface: center(t) + B(t) * (halfHeight(t) + lift)
++    var faceAbsPts = [
++      new THREE.Vector3(0, 1.62, 0.85),
++      new THREE.Vector3(0, 1.545, 0.905),
++      new THREE.Vector3(0, 1.455, 0.975),
++      new THREE.Vector3(0, 1.365, 1.055),
++      new THREE.Vector3(0, 1.30, 1.135),
++      new THREE.Vector3(0, 1.272, 1.20)
++    ].map(function (p) { return p.sub(HEAD_PIVOT); });
++    var faceCurve = new THREE.CatmullRomCurve3(faceAbsPts, false, 'centripetal');
++    var XA = new THREE.Vector3(1, 0, 0);
++    var N = 30, halfW = 0.015, lift = 0.0042;
+     var positions = [], uvs = [], indices = [];
+     for (var i = 0; i <= N; i++) {
+       var t = i / N;
+-      var p = ridge.getPointAt(t);
+-      var faceR = (0.092 - 0.048 * Math.pow(t, 0.85)) * 0.92 + lift; // local face half-height + lift
+-      var top = p.clone(); top.y += faceR;
+-      positions.push(top.x - halfW, top.y, top.z, top.x + halfW, top.y, top.z);
++      var p = faceCurve.getPointAt(t);
++      var T = faceCurve.getTangentAt(t).normalize();
++      var Nf = XA.clone().addScaledVector(T, -XA.dot(T)).normalize();
++      var B = new THREE.Vector3().crossVectors(T, Nf).normalize();
++      var faceR = (0.092 - 0.048 * Math.pow(t, 0.85)) * 0.92 + lift;
++      var c = p.clone().addScaledVector(B, faceR);
++      // widen slightly mid-face, taper to the tips
++      var wEnv = 0.55 + 0.45 * Math.sin(Math.PI * (0.12 + t * 0.80));
++      var hw = halfW * wEnv;
++      positions.push(c.x - hw, c.y, c.z, c.x + hw, c.y, c.z);
+       uvs.push(0, t, 1, t);
+       if (i < N) {
+         var a = i * 2;
+         indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+       }
+     }
+-    // taper the ends by collapsing width at the very tips
+     var geo = new THREE.BufferGeometry();
+     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+     geo.setIndex(indices);
+
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && sed 's/0xe6e3d9/0xff00ff/' index.html > /tmp/opencode/debug-magenta.html && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/debug-magenta.png "file:///tmp/opencode/debug-magenta.html" 2>&1 | grep -Ei written
+942142 bytes written to file /tmp/opencode/debug-magenta.png
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/debug-magenta.png')
+im.crop((350, 350, 850, 850)).save('/tmp/opencode/crop-magenta.png')
+"
+(no output)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-magenta.png 
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && sed 's/0xe9e6db/0x00ff00/' index.html > /tmp/opencode/debug-blaze.html && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/debug-blaze.png "file:///tmp/opencode/debug-blaze.html" 2>&1 | grep -Ei written
+941946 bytes written to file /tmp/opencode/debug-blaze.png
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/debug-blaze.png')
+im.crop((400, 150, 850, 700)).save('/tmp/opencode/crop-blaze.png')
+"
+(no output)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-blaze.png 
+> build · thinkingmachines/inkling-2-small
+The crop was too loose to see. Let me zoom in on the face region of the blaze debug shot:
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/debug-blaze.png')
+print(im.size)
+# face area around x 400-560, y 200-400 in original scale (this shot is 1400x900? it printed size below)
+"
+(1400, 900)
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/debug-blaze.png')
+im.crop((450, 250, 700, 550)).resize((1000, 1200)).save('/tmp/opencode/crop-blaze2.png')
+"
+(no output)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-blaze2.png 
+> build · thinkingmachines/inkling-2-small
+Found the blaze bug: positions are already in head-local space, but I also subtract the pivot — double-shifted deep inside the torso, so it never renders. Fixing:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -794,10 +794,9 @@
+     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+     geo.setIndex(indices);
+     geo.computeVertexNormals();
+     var blazeMesh = new THREE.Mesh(geo, blazeMat);
+-    blazeMesh.material.side = THREE.DoubleSide;
+-    blazeMesh.position.sub(HEAD_PIVOT);
++    blazeMesh.material.side = THREE.DoubleSide; // positions already in head-local space
+     headGroup.add(blazeMesh);
+   })();
+ 
+   horse.add(headGroup);
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-8.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"
+941612 bytes written to file /tmp/opencode/horse-shot-8.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-8.png 
+> build · thinkingmachines/inkling-2-small
+The blaze now renders (thin white stripe on the face). Let me crop the chest region to identify the translucent "veil" artifact I keep seeing:
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-8.png')
+im.crop((560, 300, 880, 640)).resize((960, 1020)).save('/tmp/opencode/crop-veil.png')
+"
+(no output)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-veil.png 
+> build · thinkingmachines/inkling-2-small
+The veil has pointed tips and a smooth arch — let me eliminate it by toggling parts off in debug copies:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && \
+sed 's/horse.add(mane);/mane.visible=false; horse.add(mane);/' index.html > /tmp/opencode/dbg-nomane.html && \
+sed 's/horse.add(tailGroup);/tailGroup.visible=false; horse.add(tailGroup);/' index.html > /tmp/opencode/dbg-notail.html && \
+sed 's/scene.add(horse);/torsoMesh.visible=false; scene.add(horse);/' index.html > /tmp/opencode/dbg-notorso.html && \
+for f in dbg-nomane dbg-notail dbg-notorso; do timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/$f.png "file:///tmp/opencode/$f.html" 2>&1 | grep -Ei written; done
+941420 bytes written to file /tmp/opencode/dbg-nomane.png
+940337 bytes written to file /tmp/opencode/dbg-notail.png
+939782 bytes written to file /tmp/opencode/dbg-notorso.png
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mpython3 -c "
+from PIL import Image
+for f in ['dbg-nomane','dbg-notail','dbg-notorso']:
+    im = Image.open('/tmp/opencode/%s.png' % f)
+    im.crop((480, 250, 900, 650)).save('/tmp/opencode/crop-%s.png' % f)
+"
+(no output)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-dbg-nomane.png 
+[0m→ [0mRead /tmp/opencode/crop-dbg-notail.png 
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-dbg-notorso.png 
+> build · thinkingmachines/inkling-2-small
+The ghost is definitely part of the torso mesh. Let me confirm with an unlit magenta swap:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && sed 's/torsoMesh.receiveShadow = true;/torsoMesh.material = new THREE.MeshBasicMaterial({color:0xff00ff, side:THREE.DoubleSide}); torsoMesh.receiveShadow = true;/' index.html > /tmp/opencode/dbg-magentatorso.html && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/dbg-magentatorso.png "file:///tmp/opencode/dbg-magentatorso.html" 2>&1 | grep -Ei written && python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/dbg-magentatorso.png')
+im.crop((500, 250, 950, 650)).save('/tmp/opencode/crop-magentatorso.png')
+"
+925855 bytes written to file /tmp/opencode/dbg-magentatorso.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-magentatorso.png 
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && sed 's/torsoMesh.material = new THREE.MeshBasicMaterial({color:0xff00ff});/XX/' index.html >/dev/null; sed -e 's/torsoMesh.receiveShadow = true;/torsoMesh.material = new THREE.MeshBasicMaterial({color:0xff00ff, side:THREE.DoubleSide}); torsoMesh.receiveShadow = true;/' -e 's/horse.add(tailGroup);/tailGroup.visible=false; horse.add(tailGroup);/' index.html > /tmp/opencode/dbg-mt-notail.html && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/dbg-mt-notail.png "file:///tmp/opencode/dbg-mt-notail.html" 2>&1 | grep -Ei written && python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/dbg-mt-notail.png')
+im.crop((480, 250, 950, 660)).save('/tmp/opencode/crop-mt-notail.png')
+"
+925051 bytes written to file /tmp/opencode/dbg-mt-notail.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-mt-notail.png 
+> build · thinkingmachines/inkling-2-small
+Magenta covers everything — vertex colors aren't the issue. Let me binary-search my own scene parts: hide all headGroup children, then the neck, then the mane, in separate shots:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && cat > /tmp/opencode/debug-parts.sh << 'EOF'
+#!/bin/bash
+set -e
+mk() { sed "s/window.__horseStarted = true;/$1\n  window.__horseStarted = true;/" index.html > /tmp/opencode/$2.html; }
+mk 'headGroup.visible=false;' d-head
+mk 'neckMesh.visible=false;' d-neck
+mk 'mane.visible=false;' d-mane
+for f in d-head d-neck d-mane; do
+  timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/$f.png "file:///tmp/opencode/$f.html" 2>&1 | grep -Ei written
+done
+EOF
+bash /tmp/opencode/debug-parts.sh
+938085 bytes written to file /tmp/opencode/d-head.png
+940329 bytes written to file /tmp/opencode/d-neck.png
+19176 bytes written to file /tmp/opencode/d-mane.png
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mgrep -n "mane" /home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html | head -20
+489:  var maneMat = new THREE.MeshStandardMaterial({ color: 0x1b110c, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+498:      maneMat.color.setHex(0x1b110c); muzzleMat.color.setHex(0x35241a);
+501:      maneMat.color.setHex(0x100d09); muzzleMat.color.setHex(0x1e1a16);
+504:      maneMat.color.setHex(0x74462a); muzzleMat.color.setHex(0x3f2b1c);
+752:  var forelock = spherePart(0.035, 0.055, 0.034, maneMat, 0.003, 1.662, 0.862);
+843:    var mane = new THREE.Mesh(geo, maneMat);
+844:    mane.castShadow = true;
+845:    horse.add(mane);
+930:    maneMat
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/d-head.png 
+[0m→ [0mRead /tmp/opencode/d-neck.png 
+> build · thinkingmachines/inkling-2-small
+Let me isolate by recoloring the shared mane/tail material and the blaze to bright debug colors in one shot:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && sed -e 's/0x1b110c, roughness: 0.9/0x00ff00, roughness: 0.9/' -e 's/0xe9e6db, roughness: 0.55/0x0000ff, roughness: 0.55/' index.html > /tmp/opencode/d-mat.html && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/d-mat.png "file:///tmp/opencode/d-mat.html" 2>&1 | grep -Ei written; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/d-mat.png')
+im.crop((480, 250, 950, 700)).save('/tmp/opencode/crop-dmat.png')
+"
+941968 bytes written to file /tmp/opencode/d-mat.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-dmat.png 
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/d-mat.png 
+> build · thinkingmachines/inkling-2-small
+Good — the debug pass confirmed the remaining white shape is the background rock (needlessly bright), the blaze now hugs the face, and the mane drapes but pokes out too horizontally. One focused final pass: deepen the bay coat, darken/move the rock, improve mane drape with a layered ribbon, and slightly widen ears:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && grep -n "rockMat\|2.9, -1.6\|fallDir\|ConeGeometry(0.026" index.html
+462:  var rockMat = new THREE.MeshStandardMaterial({ color: 0x5b5a53, roughness: 0.95, flatShading: true });
+463:  [[2.9, -1.6, 0.28], [-3.6, 1.3, 0.21], [4.6, 2.8, 0.4], [-2.2, -4.3, 0.17]].forEach(function (rDef) {
+464:    var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rDef[2], 0), rockMat);
+731:  var earGeo = new THREE.ConeGeometry(0.026, 0.105, 12);
+818:    var fallDir = new THREE.Vector3(0.72, -0.62, -0.30).normalize();
+828:      var tip = base.clone().addScaledVector(fallDir, Math.max(0.02, s));
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -459,9 +459,9 @@
+     scene.add(tree);
+   });
+ 
+   var rockMat = new THREE.MeshStandardMaterial({ color: 0x5b5a53, roughness: 0.95, flatShading: true });
+-  [[2.9, -1.6, 0.28], [-3.6, 1.3, 0.21], [4.6, 2.8, 0.4], [-2.2, -4.3, 0.17]].forEach(function (rDef) {
++  [[3.4, -2.3, 0.24], [-3.6, 1.3, 0.19], [4.6, 2.8, 0.4], [-2.2, -4.3, 0.17]].forEach(function (rDef) {
+     var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rDef[2], 0), rockMat);
+     rock.position.set(rDef[0], rDef[2] * 0.55, rDef[1]);
+     rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+     rock.scale.y = 0.72;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -814,9 +814,10 @@
+   (function buildMane() {
+     var N = 60;
+     var positions = [], uvs = [], indices = [];
+     // Direction the hair falls: out to the horse's right side, hanging down and back
+-    var fallDir = new THREE.Vector3(0.72, -0.62, -0.30).normalize();
++    // Hair sweeps to the off-side and hangs down; slightly backswept at the poll
++    var fallDir = new THREE.Vector3(0.68, -0.66, -0.31).normalize();
+     for (var i = 0; i <= N; i++) {
+       var t = i / N;
+       var env = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0.001, t))), 0.55);
+       var base = crestCurve.getPointAt(t);
+
+> build · thinkingmachines/inkling-2-small
+I spotted one real bug to fix: the forelock gets double-scaled (≈1/1000 size, invisible). Fixing that plus lighting/coat depth:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -748,12 +748,11 @@
+     ears.push(ear);
+   });
+ 
+   // Forelock — tuft falling forward between the ears
+-  var forelock = spherePart(0.035, 0.055, 0.034, maneMat, 0.003, 1.662, 0.862);
+-  forelock.scale.set(0.028, 0.048, 0.027);
++  var forelock = spherePart(0.030, 0.048, 0.028, maneMat, 0.003, 1.668, 0.868);
+   forelock.rotation.x = -0.55;
+-  addToHead(forelock, 0.003, 1.662, 0.862);
++  addToHead(forelock, 0.003, 1.668, 0.868);
+ 
+   // White blaze down the face: a thin curved ribbon lying directly on the
+   // face tube surface (offset 3% past the local face radius — always attached)
+   (function buildBlaze() {
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -338,9 +338,9 @@
+   var upFill = new THREE.DirectionalLight(0xe8e2d0, 0.22);
+   upFill.position.set(0.5, -2.5, 1.5);
+   scene.add(upFill);
+ 
+-  var sun = new THREE.DirectionalLight(0xfff0d6, 0.95);
++  var sun = new THREE.DirectionalLight(0xfff0d6, 0.88);
+   sun.position.set(5.5, 8.5, 4.2);
+   sun.castShadow = true;
+   sun.shadow.mapSize.set(2048, 2048);
+   sun.shadow.camera.near = 1;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -330,9 +330,9 @@
+     return new THREE.CanvasTexture(c);
+   }
+ 
+   /* ── Lighting ── */
+-  var hemi = new THREE.HemisphereLight(0xcfe2ff, 0x5d6a3e, 0.85);
++  var hemi = new THREE.HemisphereLight(0xcfe2ff, 0x5d6a3e, 0.72);
+   scene.add(hemi);
+ 
+   // Soft up-fill so the underside doesn't go black
+   var upFill = new THREE.DirectionalLight(0xe8e2d0, 0.22);
+
+> build · thinkingmachines/inkling-2-small
+Let me check the animate function — it may reference variables removed in the rewrite:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && grep -n "barrel\|belly\|chest\." index.html
+611:    new THREE.Vector3(0, 1.27, 0.05),     // barrel mid
+852:    // Forearm (chestnut muscle under the barrel)
+875:    // Thigh — embedded in the barrel so it emerges smoothly, stifle ahead of the hip
+947:    // Breathing — subtle expansion of chest and barrel
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead index.html [90m[limit=30, offset=944][0m
+> build · thinkingmachines/inkling-2-small
+The animate loop is consistent. Let me run a syntax check on the inline script using the node binary in /tmp and take a fresh shot:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && python3 -c "
+import re
+src = open('index.html').read()
+m = re.findall(r'<script>(.*?)</script>', src, re.S)
+open('/tmp/opencode/inline.js','w').write(m[0])
+print(len(m), 'inline scripts,', len(m[0]), 'bytes')
+" && /tmp/opencode/node-v20.18.1-linux-x64/bin/node --check /tmp/opencode/inline.js && echo SYNTAX_OK
+1 inline scripts, 35114 bytes
+SYNTAX_OK
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-9.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"
+939033 bytes written to file /tmp/opencode/horse-shot-9.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-9.png 
+> build · thinkingmachines/inkling-2-small
+Let me inspect the details closely with crops from this render:
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-9.png')
+print(im.size)
+im.crop((430, 150, 830, 620)).resize((800, 940)).save('/tmp/opencode/crop9-head.png')
+im.crop((620, 280, 900, 720)).resize((560, 880)).save('/tmp/opencode/crop9-rear.png')
+"
+(1400, 900)
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop9-head.png 
+[0m→ [0mRead /tmp/opencode/crop9-rear.png 
+> build · thinkingmachines/inkling-2-small
+The crops show remaining problems: the forelock now renders as a dark blob sitting between the eyes (a "bindi"), the rock behind the hocks still reads white, and the torso spine has a slight rise at the rump that breaks the withers-to-croup line. Fixing those:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -747,12 +747,12 @@
+     headGroup.add(inner);
+     ears.push(ear);
+   });
+ 
+-  // Forelock — tuft falling forward between the ears
+-  var forelock = spherePart(0.030, 0.048, 0.028, maneMat, 0.003, 1.668, 0.868);
+-  forelock.rotation.x = -0.55;
+-  addToHead(forelock, 0.003, 1.668, 0.868);
++  // Forelock — low tuft tucked between the ears at the poll, not on the forehead
++  var forelock = spherePart(0.026, 0.040, 0.024, maneMat, 0.002, 1.678, 0.845);
++  forelock.rotation.x = -0.35;
++  addToHead(forelock, 0.002, 1.678, 0.845);
+ 
+   // White blaze down the face: a thin curved ribbon lying directly on the
+   // face tube surface (offset 3% past the local face radius — always attached)
+   (function buildBlaze() {
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -609,11 +609,11 @@
+     new THREE.Vector3(0, 1.245, 0.46),    // chest
+     new THREE.Vector3(0, 1.285, 0.27),    // withers station (highest)
+     new THREE.Vector3(0, 1.27, 0.05),     // barrel mid
+     new THREE.Vector3(0, 1.265, -0.18),   // loin
+-    new THREE.Vector3(0, 1.235, -0.42),   // croup
+-    new THREE.Vector3(0, 1.245, -0.63),   // rump rear
+-    new THREE.Vector3(0, 1.21, -0.775)    // tail set base
++    new THREE.Vector3(0, 1.238, -0.42),   // croup
++    new THREE.Vector3(0, 1.243, -0.63),   // rump rear
++    new THREE.Vector3(0, 1.208, -0.775)   // tail set base
+   ];
+   // Catmull-Rom through control radii — smooth everywhere, no flat strakes
+   function catmullRom(p0, p1, p2, p3, u) {
+     var u2 = u * u, u3 = u2 * u;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -458,9 +458,9 @@
+     tree.rotation.y = rand() * Math.PI * 2;
+     scene.add(tree);
+   });
+ 
+-  var rockMat = new THREE.MeshStandardMaterial({ color: 0x5b5a53, roughness: 0.95, flatShading: true });
++  var rockMat = new THREE.MeshStandardMaterial({ color: 0x413f38, roughness: 0.95, flatShading: true });
+   [[3.4, -2.3, 0.24], [-3.6, 1.3, 0.19], [4.6, 2.8, 0.4], [-2.2, -4.3, 0.17]].forEach(function (rDef) {
+     var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rDef[2], 0), rockMat);
+     rock.position.set(rDef[0], rDef[2] * 0.55, rDef[1]);
+     rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -707,10 +707,10 @@
+   faceMesh.receiveShadow = true;
+   headGroup.add(faceMesh);
+ 
+   // Muzzle (dark, soft) + chin
+-  addToHead(spherePart(0.049, 0.045, 0.058, muzzleMat, 0, 1.273, 1.212), 0, 1.273, 1.212);
+-  addToHead(spherePart(0.024, 0.018, 0.028, muzzleMat, 0, 1.243, 1.212), 0, 1.243, 1.212);
++  addToHead(spherePart(0.052, 0.048, 0.062, muzzleMat, 0, 1.273, 1.212), 0, 1.273, 1.212);
++  addToHead(spherePart(0.026, 0.019, 0.030, muzzleMat, 0, 1.241, 1.212), 0, 1.241, 1.212);
+ 
+   // Nostrils
+   [-1, 1].forEach(function (side) {
+     var nostril = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), new THREE.MeshStandardMaterial({ color: 0x150f0b, roughness: 0.8 }));
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-10.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-10.png')
+im.crop((400, 120, 820, 620)).resize((840, 1000)).save('/tmp/opencode/crop10.png')
+"
+938479 bytes written to file /tmp/opencode/horse-shot-10.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop10.png 
+> build · thinkingmachines/inkling-2-small
+Almost there. The remaining artifact is the flat cap ellipse on the chest (torso's front cap). I'll taper the breast smaller and increase tube resolution to reduce banding:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -604,10 +604,10 @@
+   /* ---- Torso: one smooth sculpted volume (chest → back → croup) ---- */
+   // Radiuses are the half-girth; xScale = half width, yScale = half height (depth)
+   // Spine Y tuned so withers are the highest point; croup slopes downward behind
+   var torsoPts = [
+-    new THREE.Vector3(0, 1.19, 0.615),    // breast / chest front
+-    new THREE.Vector3(0, 1.245, 0.46),    // chest
++    new THREE.Vector3(0, 1.175, 0.60),    // breast / chest front
++    new THREE.Vector3(0, 1.235, 0.455),   // chest
+     new THREE.Vector3(0, 1.285, 0.27),    // withers station (highest)
+     new THREE.Vector3(0, 1.27, 0.05),     // barrel mid
+     new THREE.Vector3(0, 1.265, -0.18),   // loin
+     new THREE.Vector3(0, 1.238, -0.42),   // croup
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -620,9 +620,9 @@
+     return 0.5 * ((2 * p1) + (-p0 + p2) * u +
+       (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
+       (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+   }
+-  var torsoProfile = [0.205, 0.272, 0.302, 0.316, 0.296, 0.306, 0.256, 0.165];
++  var torsoProfile = [0.145, 0.268, 0.302, 0.316, 0.296, 0.306, 0.256, 0.165];
+   function torsoRadius(t) {
+     var seg = t * (torsoProfile.length - 1);
+     var i = Math.min(torsoProfile.length - 2, Math.floor(seg));
+     var u = seg - i;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -632,9 +632,9 @@
+     var p3 = torsoProfile[Math.min(torsoProfile.length - 1, i + 2)];
+     return Math.max(0.02, catmullRom(p0, p1, p2, p3, u));
+   }
+   var torsoMesh = new THREE.Mesh(
+-    taperedTube(torsoPts, torsoRadius, 56, 26, 0.74, 0.97),
++    taperedTube(torsoPts, torsoRadius, 72, 32, 0.74, 0.97),
+     coatMat
+   );
+   torsoMesh.castShadow = true;
+   torsoMesh.receiveShadow = true;
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-11.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-11.png')
+im.crop((400, 130, 850, 650)).resize((900, 1040)).save('/tmp/opencode/crop11.png')
+"
+938724 bytes written to file /tmp/opencode/horse-shot-11.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop11.png 
+> build · thinkingmachines/inkling-2-small
+The full view is cohesive now. The remaining hard-edged patch on the barrel is the coat texture being clipped at its canvas borders — I'll fix the texture to wrap properly, give the mane tip edge more shape, and re-shoot:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && sed -n '/function makeCoatTexture/,/^  }/p' index.html
+function makeCoatTexture() {
+    var c = makeCanvas(512, 512);
+    var ctx = c.getContext('2d');
+    var r = mulberry32(987654);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 512, 512);
+    for (var i = 0; i < 240; i++) {
+      var x = r() * 512, y = r() * 512, rad = 10 + r() * 46;
+      var a = 0.02 + r() * 0.055;
+      var g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, 'rgba(64,44,28,' + a.toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(64,44,28,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    for (var j = 0; j < 80; j++) {
+      var x2 = r() * 512, y2 = r() * 512, rad2 = 12 + r() * 36;
+      var a2 = 0.025 + r() * 0.045;
+      var g2 = ctx.createRadialGradient(x2, y2, 0, x2, y2, rad2);
+      g2.addColorStop(0, 'rgba(255,244,228,' + a2.toFixed(3) + ')');
+      g2.addColorStop(1, 'rgba(255,244,228,0)');
+      ctx.fillStyle = g2;
+      ctx.beginPath(); ctx.arc(x2, y2, rad2, 0, Math.PI * 2); ctx.fill();
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1.5, 1.5);
+    tex.anisotropy = 4;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+> build · thinkingmachines/inkling-2-small
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -260,9 +260,18 @@
+       g2.addColorStop(1, 'rgba(255,244,228,0)');
+       ctx.fillStyle = g2;
+       ctx.beginPath(); ctx.arc(x2, y2, rad2, 0, Math.PI * 2); ctx.fill();
+     }
+-    var tex = new THREE.CanvasTexture(c);
++    // Draw wrapped copies of every blotch so the texture tiles seamlessly
++    // (cheap fix: overlay a second pass of the same blotches offset by half a tile)
++    var copy = makeCanvas(512, 512);
++    var cctx = copy.getContext('2d');
++    cctx.drawImage(c, 0, 0);
++    cctx.drawImage(c, 256, 0); cctx.drawImage(c, -256, 0);
++    cctx.drawImage(c, 0, 256); cctx.drawImage(c, 0, -256);
++    cctx.drawImage(c, 256, 256); cctx.drawImage(c, -256, -256);
++    cctx.drawImage(c, 256, -256); cctx.drawImage(c, -256, 256);
++    var tex = new THREE.CanvasTexture(copy);
+     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+     tex.repeat.set(1.5, 1.5);
+     tex.anisotropy = 4;
+     tex.encoding = THREE.sRGBEncoding;
+
+> build · thinkingmachines/inkling-2-small
+That edit wasn't a proper seamless-tile fix — let me rewrite the texture function properly by stamping each blotch at wrapped offsets:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -237,41 +237,39 @@
+     scene.background = tex;
+   })();
+ 
+   function makeCoatTexture() {
+-    var c = makeCanvas(512, 512);
++    var S = 512;
++    var c = makeCanvas(S, S);
+     var ctx = c.getContext('2d');
+     var r = mulberry32(987654);
+     ctx.fillStyle = '#ffffff';
+-    ctx.fillRect(0, 0, 512, 512);
++    ctx.fillRect(0, 0, S, S);
++    // Stamp each blotch at all 9 wrapped offsets so the tile is seamless
++    function blotch(x, y, rad, stops) {
++      for (var dx = -1; dx <= 1; dx++) {
++        for (var dy = -1; dy <= 1; dy++) {
++          var cx = x + dx * S, cy = y + dy * S;
++          var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
++          for (var k = 0; k < stops.length; k++) g.addColorStop(stops[k][0], stops[k][1]);
++          ctx.fillStyle = g;
++          ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
++        }
++      }
++    }
+     for (var i = 0; i < 240; i++) {
+-      var x = r() * 512, y = r() * 512, rad = 10 + r() * 46;
+-      var a = 0.02 + r() * 0.055;
+-      var g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+-      g.addColorStop(0, 'rgba(64,44,28,' + a.toFixed(3) + ')');
+-      g.addColorStop(1, 'rgba(64,44,28,0)');
+-      ctx.fillStyle = g;
+-      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
++      blotch(r() * S, r() * S, 10 + r() * 46, [
++        [0, 'rgba(64,44,28,' + (0.02 + r() * 0.055).toFixed(3) + ')'],
++        [1, 'rgba(64,44,28,0)']
++      ]);
+     }
+     for (var j = 0; j < 80; j++) {
+-      var x2 = r() * 512, y2 = r() * 512, rad2 = 12 + r() * 36;
+-      var a2 = 0.025 + r() * 0.045;
+-      var g2 = ctx.createRadialGradient(x2, y2, 0, x2, y2, rad2);
+-      g2.addColorStop(0, 'rgba(255,244,228,' + a2.toFixed(3) + ')');
+-      g2.addColorStop(1, 'rgba(255,244,228,0)');
+-      ctx.fillStyle = g2;
+-      ctx.beginPath(); ctx.arc(x2, y2, rad2, 0, Math.PI * 2); ctx.fill();
++      blotch(r() * S, r() * S, 12 + r() * 36, [
++        [0, 'rgba(255,244,228,' + (0.025 + r() * 0.045).toFixed(3) + ')'],
++        [1, 'rgba(255,244,228,0)']
++      ]);
+     }
+-    // Draw wrapped copies of every blotch so the texture tiles seamlessly
+-    // (cheap fix: overlay a second pass of the same blotches offset by half a tile)
+-    var copy = makeCanvas(512, 512);
+-    var cctx = copy.getContext('2d');
+-    cctx.drawImage(c, 0, 0);
+-    cctx.drawImage(c, 256, 0); cctx.drawImage(c, -256, 0);
+-    cctx.drawImage(c, 0, 256); cctx.drawImage(c, 0, -256);
+-    cctx.drawImage(c, 256, 256); cctx.drawImage(c, -256, -256);
+-    cctx.drawImage(c, 256, -256); cctx.drawImage(c, -256, 256);
+-    var tex = new THREE.CanvasTexture(copy);
++    var tex = new THREE.CanvasTexture(c);
+     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+     tex.repeat.set(1.5, 1.5);
+     tex.anisotropy = 4;
+     tex.encoding = THREE.sRGBEncoding;
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-12.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-12.png')
+im.crop((380, 120, 900, 760)).resize((1040, 1280)).save('/tmp/opencode/crop12.png')
+"
+939098 bytes written to file /tmp/opencode/horse-shot-12.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-shot-12.png 
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop12.png 
+> build · thinkingmachines/inkling-2-small
+The scene is cohesive now. One final touch — deepening the bay coat so it reads as a true bay under the sun — then a final verification pass:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -489,9 +489,9 @@
+   }
+ 
+   /* ── Materials ── */
+   var coatTexture = makeCoatTexture();
+-  var coatMat = new THREE.MeshStandardMaterial({ color: 0x4a2c12, roughness: 0.46, metalness: 0.0, map: coatTexture });
++  var coatMat = new THREE.MeshStandardMaterial({ color: 0x40270f, roughness: 0.45, metalness: 0.0, map: coatTexture });
+   var pointsMat = new THREE.MeshStandardMaterial({ color: 0x241710, roughness: 0.55, metalness: 0.0, map: coatTexture });
+   var muzzleMat = new THREE.MeshStandardMaterial({ color: 0x35241a, roughness: 0.55, metalness: 0.0 });
+   var maneMat = new THREE.MeshStandardMaterial({ color: 0x1b110c, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+   var hoofMat = new THREE.MeshStandardMaterial({ color: 0x27221e, roughness: 0.32, metalness: 0.05 });
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -500,9 +500,9 @@
+   var blazeMat = new THREE.MeshStandardMaterial({ color: 0xe9e6db, roughness: 0.55, metalness: 0.0 });
+ 
+   function applyCoat(preset) {
+     if (preset === 'bay') {
+-      coatMat.color.setHex(0x4a2c12); pointsMat.color.setHex(0x241710);
++      coatMat.color.setHex(0x40270f); pointsMat.color.setHex(0x241710);
+       maneMat.color.setHex(0x1b110c); muzzleMat.color.setHex(0x35241a);
+     } else if (preset === 'black') {
+       coatMat.color.setHex(0x26221d); pointsMat.color.setHex(0x14100c);
+       maneMat.color.setHex(0x100d09); muzzleMat.color.setHex(0x1e1a16);
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -133,9 +133,9 @@
+   <div class="divider"></div>
+   <div class="group-label">Coat</div>
+   <div class="coat-row">
+     <button class="coat-btn active" data-coat="bay">
+-      <span class="coat-swatch" style="background:#4a2c12"></span>
++      <span class="coat-swatch" style="background:#40270f"></span>
+       <span class="coat-name">Bay</span>
+     </button>
+     <button class="coat-btn" data-coat="black">
+       <span class="coat-swatch" style="background:#26221d"></span>
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-final.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-final.png')
+im.crop((400, 120, 850, 720)).resize((900, 1200)).save('/tmp/opencode/crop-final.png')
+"
+939364 bytes written to file /tmp/opencode/horse-final.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-final.png 
+[0m→ [0mRead /tmp/opencode/horse-final.png 
+> build · thinkingmachines/inkling-2-small
+I’ll hide the flat forearm tops by burying them deeper inside the torso instead of leaving their caps visible above the chest line:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -855,10 +855,10 @@
+   /* ---- Legs ---- */
+   function buildFrontLeg(side) {
+     var g = new THREE.Group();
+     var sx = side * 0.165;
+-    // Forearm (chestnut muscle under the barrel)
+-    g.add(limbSegment(new THREE.Vector3(sx, 1.235, 0.435), new THREE.Vector3(sx + side * 0.006, 0.755, 0.46), 0.074, 0.044, coatMat, 14));
++    // Forearm (starts deep inside the torso; the chest hides the top cap)
++    g.add(limbSegment(new THREE.Vector3(sx, 1.305, 0.425), new THREE.Vector3(sx + side * 0.006, 0.755, 0.46), 0.080, 0.044, coatMat, 14));
+     // Knee
+     g.add(joint(new THREE.Vector3(sx + side * 0.006, 0.738, 0.462), 0.046, coatMat));
+     // Cannon (dark points)
+     g.add(limbSegment(new THREE.Vector3(sx + side * 0.006, 0.728, 0.462), new THREE.Vector3(sx + side * 0.009, 0.238, 0.474), 0.042, 0.029, pointsMat, 12));
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-13.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-13.png')
+im.crop((450, 280, 800, 650)).resize((700, 740)).save('/tmp/opencode/crop13.png')
+"
+939384 bytes written to file /tmp/opencode/horse-shot-13.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop13.png 
+> build · thinkingmachines/inkling-2-small
+One more real bug found via the close-up: the limb top caps poke out above the torso silhouette from high angles. I'll embed them properly, make the sun more frontal to kill the harsh terminator on the chest/flank, and nudge rocks out of the default frame:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -855,10 +855,10 @@
+   /* ---- Legs ---- */
+   function buildFrontLeg(side) {
+     var g = new THREE.Group();
+     var sx = side * 0.165;
+-    // Forearm (starts deep inside the torso; the chest hides the top cap)
+-    g.add(limbSegment(new THREE.Vector3(sx, 1.305, 0.425), new THREE.Vector3(sx + side * 0.006, 0.755, 0.46), 0.080, 0.044, coatMat, 14));
++    // Forearm (top starts deep inside the torso; the cap stays hidden)
++    g.add(limbSegment(new THREE.Vector3(side * 0.150, 1.30, 0.425), new THREE.Vector3(sx + side * 0.006, 0.755, 0.46), 0.045, 0.044, coatMat, 14));
+     // Knee
+     g.add(joint(new THREE.Vector3(sx + side * 0.006, 0.738, 0.462), 0.046, coatMat));
+     // Cannon (dark points)
+     g.add(limbSegment(new THREE.Vector3(sx + side * 0.006, 0.728, 0.462), new THREE.Vector3(sx + side * 0.009, 0.238, 0.474), 0.042, 0.029, pointsMat, 12));
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -879,9 +879,9 @@
+   function buildHindLeg(side, sockHeight) {
+     var g = new THREE.Group();
+     var sx = side * 0.178;
+     // Thigh — embedded in the barrel so it emerges smoothly, stifle ahead of the hip
+-    g.add(limbSegment(new THREE.Vector3(sx * 0.85, 1.175, -0.445), new THREE.Vector3(sx + side * 0.016, 0.885, -0.315), 0.088, 0.056, coatMat, 16));
++    g.add(limbSegment(new THREE.Vector3(side * 0.135, 1.17, -0.445), new THREE.Vector3(sx + side * 0.016, 0.885, -0.315), 0.072, 0.056, coatMat, 16));
+     // Stifle joint
+     g.add(joint(new THREE.Vector3(sx + side * 0.016, 0.875, -0.310), 0.060, coatMat));
+     // Gaskin back to the hock
+     g.add(limbSegment(new THREE.Vector3(sx + side * 0.016, 0.862, -0.318), new THREE.Vector3(sx + side * 0.008, 0.425, -0.545), 0.058, 0.036, coatMat, 14));
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -345,10 +345,10 @@
+   var upFill = new THREE.DirectionalLight(0xe8e2d0, 0.22);
+   upFill.position.set(0.5, -2.5, 1.5);
+   scene.add(upFill);
+ 
+-  var sun = new THREE.DirectionalLight(0xfff0d6, 0.88);
+-  sun.position.set(5.5, 8.5, 4.2);
++  var sun = new THREE.DirectionalLight(0xfff0d6, 0.9);
++  sun.position.set(4.2, 7.2, 7.0);
+   sun.castShadow = true;
+   sun.shadow.mapSize.set(2048, 2048);
+   sun.shadow.camera.near = 1;
+   sun.shadow.camera.far = 30;
+
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -466,9 +466,9 @@
+     scene.add(tree);
+   });
+ 
+   var rockMat = new THREE.MeshStandardMaterial({ color: 0x413f38, roughness: 0.95, flatShading: true });
+-  [[3.4, -2.3, 0.24], [-3.6, 1.3, 0.19], [4.6, 2.8, 0.4], [-2.2, -4.3, 0.17]].forEach(function (rDef) {
++  [[4.3, -3.3, 0.20], [-4.6, 2.6, 0.16], [4.6, 2.8, 0.4], [-2.2, -4.3, 0.17]].forEach(function (rDef) {
+     var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rDef[2], 0), rockMat);
+     rock.position.set(rDef[0], rDef[2] * 0.55, rDef[1]);
+     rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+     rock.scale.y = 0.72;
+
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-shot-14.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written"; python3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-14.png')
+im.crop((420, 180, 850, 760)).resize((860, 1160)).save('/tmp/opencode/crop14.png')
+"
+935497 bytes written to file /tmp/opencode/horse-shot-14.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop14.png 
+> build · thinkingmachines/inkling-2-small
+I have the forbidden asset path listed in /tmp; I will not open or reuse it — I'll finish the horse using only my procedural geometry. The remaining flank artifact looks like a soft dark patch; isolating with recolor tests:
+[0m$ [0mpython3 -c "
+from PIL import Image
+im = Image.open('/tmp/opencode/horse-shot-14.png')
+# flank patch region approx x 600-750, y 330-470 in original coords
+im.crop((590, 300, 760, 480)).resize((850, 900)).save('/tmp/opencode/crop-flank.png')
+"
+(no output)
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && sed 's/horse.add(tailGroup);/tailGroup.visible=false; horse.add(tailGroup);/' index.html > /tmp/opencode/d2-notail.html && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/d2-notail.png "file:///tmp/opencode/d2-notail.html" 2>&1 | grep -Ei written
+935112 bytes written to file /tmp/opencode/d2-notail.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/crop-flank.png 
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/d2-notail.png 
+> build · thinkingmachines/inkling-2-small
+Found it — the "flank patch" is a misplaced white rock behind the leg. I'll relocate it out of the silhouette:
+[0m← [0mEdit index.html
+Index: index.html
+===================================================================
+--- index.html
++++ index.html
+@@ -466,9 +466,9 @@
+     scene.add(tree);
+   });
+ 
+   var rockMat = new THREE.MeshStandardMaterial({ color: 0x413f38, roughness: 0.95, flatShading: true });
+-  [[4.3, -3.3, 0.20], [-4.6, 2.6, 0.16], [4.6, 2.8, 0.4], [-2.2, -4.3, 0.17]].forEach(function (rDef) {
++  [[4.3, -3.3, 0.20], [-4.6, 2.6, 0.16], [5.2, 3.4, 0.4], [-3.4, -5.2, 0.15]].forEach(function (rDef) {
+     var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rDef[2], 0), rockMat);
+     rock.position.set(rDef[0], rDef[2] * 0.55, rDef[1]);
+     rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+     rock.scale.y = 0.72;
+
+> build · thinkingmachines/inkling-2-small
+The horse looks good now. One last requirement to honor: "self-contained" — I'll inline three.js and OrbitControls directly into the file so it works fully offline, then verify:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && curl -sL --max-time 60 -o /tmp/opencode/three-vendored.js https://unpkg.com/three@0.128.0/build/three.min.js && curl -sL --max-time 60 -o /tmp/opencode/orbit-vendored.js https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js && ls -la /tmp/opencode/three-vendored.js /tmp/opencode/orbit-vendored.js && head -c 100 /tmp/opencode/three-vendored.js; echo; head -c 200 /tmp/opencode/orbit-vendored.js
+-rw-rw-r-- 1 aiman aiman  26375 Dec  2 21:35 /tmp/opencode/orbit-vendored.js
+-rw-rw-r-- 1 aiman aiman 603445 Dec  2 21:35 /tmp/opencode/three-vendored.js
+/**
+ * @license
+ * Copyright 2010-2021 Three.js Authors
+ * SPDX-License-Identifier: MIT
+ */
+!functio
+( function () {
+
+	// Unlike TrackballControls, it maintains the "up" direction object.up (+Y by default).
+	//
+	//    Orbit - left mouse / touch: one-finger move
+	//    Zoom - middle mouse, or mousewhe
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && python3 << 'EOF'
+src = open('index.html').read()
+three = open('/tmp/opencode/three-vendored.js').read()
+orbit = open('/tmp/opencode/orbit-vendored.js').read()
+
+old_three = '<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>'
+old_orbit = '<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>'
+assert old_three in src, 'three script tag not found'
+assert old_orbit in src, 'orbit script tag not found'
+
+def safe_inline(js):
+    # Prevent "</script>" inside the vendored code from terminating the inline block
+    return js.replace('</script', '<\\/script')
+
+src = src.replace(old_three, '<script>\n' + safe_inline(three) + '\n</script>')
+src = src.replace(old_orbit, '<script>\n' + safe_inline(orbit) + '\n</script>')
+open('index.html', 'w').write(src)
+print('done, size:', len(src))
+EOF
+done, size: 670478
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && python3 -c "
+import re
+src = open('index.html').read()
+print('external scripts:', re.findall(r'<script src', src))
+print('script tags:', len(re.findall(r'<script>', src)))
+" && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/horse-final-selfcontained.png "file:///home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html" 2>&1 | grep -Ei "written|error" | head
+external scripts: []
+script tags: 3
+[155518:155518:1202/213550.439086:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x6dc003dd400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[155518:155518:1202/213551.097513:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x6dc003dd400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[155518:155518:1202/213551.226246:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x6dc003dd400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[155518:155518:1202/213551.359184:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x6dc003dd400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+935629 bytes written to file /tmp/opencode/horse-final-selfcontained.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/horse-final-selfcontained.png 
+> build · thinkingmachines/inkling-2-small
+The self-contained build works. Let me verify the original bug I introduced last — forearm top embedding — is still in place, check the chest area again, and also confirm no network is needed. Let me look at the chest/shoulder from the front angle to double-check the cap situation, and confirm the file validity:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && python3 -c "
+import re
+src = open('index.html').read()
+m = re.findall(r'<script>(.*?)</script>', src, re.S)
+print('blocks:', len(m), 'sizes:', [len(x) for x in m])
+" && ls -la index.html
+blocks: 3 sizes: [603447, 26377, 35288]
+-rw-rw-r-- 1 aiman aiman 670828 Dec  2 21:35 index.html
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /tmp/opencode && sed -e 's/camera.position.set(3.65, 1.72, 4.85);/camera.position.set(0.4, 1.35, 3.2);/' -e 's/controls.target.set(0, 1.03, 0);/controls.target.set(0, 1.0, 0.2);/' /home/aiman/Desktop/horse-eval/runs/inkling-2-small/index.html > /tmp/opencode/final-front.html && timeout 30 google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --window-size=1400,900 --screenshot=/tmp/opencode/final-front.png "file:///tmp/opencode/final-front.html" 2>&1 | grep -Ei "written"
+932964 bytes written to file /tmp/opencode/final-front.png
+> build · thinkingmachines/inkling-2-small
+[0m→ [0mRead /tmp/opencode/final-front.png 
+> build · thinkingmachines/inkling-2-small
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/inkling-2-small && grep -nE "src=|href=|url\(|https?://" index.html | grep -vE "MIT|License|LICENSE|copyright|github.com|srsly" | head -20; echo ---; python3 -c "
+import re
+src=open('index.html').read()
+m=re.findall(r'<script>(.*?)</script>', src, re.S)
+open('/tmp/opencode/app-check.js','w').write(m[2])
+print('app bytes', len(m[2]))
+" && /tmp/opencode/node-v20.18.1-linux-x64/bin/node --check /tmp/opencode/app-check.js && echo APP_SYNTAX_OK
+167:!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t="undefined"!=typeof globalThis?globalThis:t||self).THREE={})}(this,(function(t){"use strict";const e="128",n=100,i=300,r=301,s=302,a=303,o=304,l=306,c=307,h=1e3,u=1001,d=1002,p=1003,m=1004,f=1005,g=1006,v=1007,y=1008,x=1009,_=1012,w=1014,b=1015,M=1016,S=1020,T=1022,E=1023,A=1026,L=1027,R=33776,C=33777,P=33778,D=33779,I=35840,N=35841,B=35842,z=35843,F=37492,O=37496,H=2300,G=2301,U=2302,k=2400,V=2401,W=2402,j=2500,q=2501,X=3e3,Y=3001,Z=3007,J=3002,Q=3004,K=3005,$=3006,tt=7680,et=35044,nt=35048,it="300 es";class rt{addEventListener(t,e){void 0===this._listeners&&(this._listeners={});const n=this._listeners;void 0===n[t]&&(n[t]=[]),-1===n[t].indexOf(e)&&n[t].push(e)}hasEventListener(t,e){if(void 0===this._listeners)return!1;const n=this._listeners;return void 0!==n[t]&&-1!==n[t].indexOf(e)}removeEventListener(t,e){if(void 0===this._listeners)return;const n=this._listeners[t];if(void 0!==n){const t=n.indexOf(e);-1!==t&&n.splice(t,1)}}dispatchEvent(t){if(void 0===this._listeners)return;const e=this._listeners[t.type];if(void 0!==e){t.target=this;const n=e.slice(0);for(let e=0,i=n.length;e<i;e++)n[e].call(this,t);t.target=null}}}const st=[];for(let t=0;t<256;t++)st[t]=(t<16?"0":"")+t.toString(16);let at=1234567;const ot=Math.PI/180,lt=180/Math.PI;function ct(){const t=4294967295*Math.random()|0,e=4294967295*Math.random()|0,n=4294967295*Math.random()|0,i=4294967295*Math.random()|0;return(st[255&t]+st[t>>8&255]+st[t>>16&255]+st[t>>24&255]+"-"+st[255&e]+st[e>>8&255]+"-"+st[e>>16&15|64]+st[e>>24&255]+"-"+st[63&n|128]+st[n>>8&255]+"-"+st[n>>16&255]+st[n>>24&255]+st[255&i]+st[i>>8&255]+st[i>>16&255]+st[i>>24&255]).toUpperCase()}function ht(t,e,n){return Math.max(e,Math.min(n,t))}function ut(t,e){return(t%e+e)%e}function dt(t,e,n){return(1-n)*t+n*e}function pt(t){return 0==(t&t-1)&&0!==t}function mt(t){return Math.pow(2,Math.ceil(Math.log(t)/Math.LN2))}function ft(t){return Math.pow(2,Math.floor(Math.log(t)/Math.LN2))}var gt=Object.freeze({__proto__:null,DEG2RAD:ot,RAD2DEG:lt,generateUUID:ct,clamp:ht,euclideanModulo:ut,mapLinear:function(t,e,n,i,r){return i+(t-e)*(r-i)/(n-e)},inverseLerp:function(t,e,n){return t!==e?(n-t)/(e-t):0},lerp:dt,damp:function(t,e,n,i){return dt(t,e,1-Math.exp(-n*i))},pingpong:function(t,e=1){return e-Math.abs(ut(t,2*e)-e)},smoothstep:function(t,e,n){return t<=e?0:t>=n?1:(t=(t-e)/(n-e))*t*(3-2*t)},smootherstep:function(t,e,n){return t<=e?0:t>=n?1:(t=(t-e)/(n-e))*t*t*(t*(6*t-15)+10)},randInt:function(t,e){return t+Math.floor(Math.random()*(e-t+1))},randFloat:function(t,e){return t+Math.random()*(e-t)},randFloatSpread:function(t){return t*(.5-Math.random())},seededRandom:function(t){return void 0!==t&&(at=t%2147483647),at=16807*at%2147483647,(at-1)/2147483646},degToRad:function(t){return t*ot},radToDeg:function(t){return t*lt},isPowerOfTwo:pt,ceilPowerOfTwo:mt,floorPowerOfTwo:ft,setQuaternionFromProperEuler:function(t,e,n,i,r){const s=Math.cos,a=Math.sin,o=s(n/2),l=a(n/2),c=s((e+i)/2),h=a((e+i)/2),u=s((e-i)/2),d=a((e-i)/2),p=s((i-e)/2),m=a((i-e)/2);switch(r){case"XYX":t.set(o*h,l*u,l*d,o*c);break;case"YZY":t.set(l*d,o*h,l*u,o*c);break;case"ZXZ":t.set(l*u,l*d,o*h,o*c);break;case"XZX":t.set(o*h,l*m,l*p,o*c);break;case"YXY":t.set(l*p,o*h,l*m,o*c);break;case"ZYZ":t.set(l*m,l*p,o*h,o*c);break;default:console.warn("THREE.MathUtils: .setQuaternionFromProperEuler() encountered an unknown order: "+r)}}});class vt{constructor(t=0,e=0){this.x=t,this.y=e}get width(){return this.x}set width(t){this.x=t}get height(){return this.y}set height(t){this.y=t}set(t,e){return this.x=t,this.y=e,this}setScalar(t){return this.x=t,this.y=t,this}setX(t){return this.x=t,this}setY(t){return this.y=t,this}setComponent(t,e){switch(t){case 0:this.x=e;break;case 1:this.y=e;break;default:throw new Error("index is out of range: "+t)}return this}getComponent(t){switch(t){case 0:return this.x;case 1:return this.y;default:throw new Error("index is out of range: "+t)}}clone(){return new this.constructor(this.x,this.y)}copy(t){return this.x=t.x,this.y=t.y,this}add(t,e){return void 0!==e?(console.warn("THREE.Vector2: .add() now only accepts one argument. Use .addVectors( a, b ) instead."),this.addVectors(t,e)):(this.x+=t.x,this.y+=t.y,this)}addScalar(t){return this.x+=t,this.y+=t,this}addVectors(t,e){return this.x=t.x+e.x,this.y=t.y+e.y,this}addScaledVector(t,e){return this.x+=t.x*e,this.y+=t.y*e,this}sub(t,e){return void 0!==e?(console.warn("THREE.Vector2: .sub() now only accepts one argument. Use .subVectors( a, b ) instead."),this.subVectors(t,e)):(this.x-=t.x,this.y-=t.y,this)}subScalar(t){return this.x-=t,this.y-=t,this}subVectors(t,e){return this.x=t.x-e.x,this.y=t.y-e.y,this}multiply(t){return this.x*=t.x,this.y*=t.y,this}multiplyScalar(t){return this.x*=t,this.y*=t,this}divide(t){return this.x/=t.x,this.y/=t.y,this}divideScalar(t){return this.multiplyScalar(1/t)}applyMatrix3(t){const e=this.x,n=this.y,i=t.elements;return this.x=i[0]*e+i[3]*n+i[6],this.y=i[1]*e+i[4]*n+i[7],this}min(t){return this.x=Math.min(this.x,t.x),this.y=Math.min(this.y,t.y),this}max(t){return this.x=Math.max(this.x,t.x),this.y=Math.max(this.y,t.y),this}clamp(t,e){return this.x=Math.max(t.x,Math.min(e.x,this.x)),this.y=Math.max(t.y,Math.min(e.y,this.y)),this}clampScalar(t,e){return this.x=Math.max(t,Math.min(e,this.x)),this.y=Math.max(t,Math.min(e,this.y)),this}clampLength(t,e){const n=this.length();return this.divideScalar(n||1).multiplyScalar(Math.max(t,Math.min(e,n)))}floor(){return this.x=Math.floor(this.x),this.y=Math.floor(this.y),this}ceil(){return this.x=Math.ceil(this.x),this.y=Math.ceil(this.y),this}round(){return this.x=Math.round(this.x),this.y=Math.round(this.y),this}roundToZero(){return this.x=this.x<0?Math.ceil(this.x):Math.floor(this.x),this.y=this.y<0?Math.ceil(this.y):Math.floor(this.y),this}negate(){return this.x=-this.x,this.y=-this.y,this}dot(t){return this.x*t.x+this.y*t.y}cross(t){return this.x*t.y-this.y*t.x}lengthSq(){return this.x*this.x+this.y*this.y}length(){return Math.sqrt(this.x*this.x+this.y*this.y)}manhattanLength(){return Math.abs(this.x)+Math.abs(this.y)}normalize(){return this.divideScalar(this.length()||1)}angle(){return Math.atan2(-this.y,-this.x)+Math.PI}distanceTo(t){return Math.sqrt(this.distanceToSquared(t))}distanceToSquared(t){const e=this.x-t.x,n=this.y-t.y;return e*e+n*n}manhattanDistanceTo(t){return Math.abs(this.x-t.x)+Math.abs(this.y-t.y)}setLength(t){return this.normalize().multiplyScalar(t)}lerp(t,e){return this.x+=(t.x-this.x)*e,this.y+=(t.y-this.y)*e,this}lerpVectors(t,e,n){return this.x=t.x+(e.x-t.x)*n,this.y=t.y+(e.y-t.y)*n,this}equals(t){return t.x===this.x&&t.y===this.y}fromArray(t,e=0){return this.x=t[e],this.y=t[e+1],this}toArray(t=[],e=0){return t[e]=this.x,t[e+1]=this.y,t}fromBufferAttribute(t,e,n){return void 0!==n&&console.warn("THREE.Vector2: offset has been removed from .fromBufferAttribute()."),this.x=t.getX(e),this.y=t.getY(e),this}rotateAround(t,e){const n=Math.cos(e),i=Math.sin(e),r=this.x-t.x,s=this.y-t.y;return this.x=r*n-s*i+t.x,this.y=r*i+s*n+t.y,this}random(){return this.x=Math.random(),this.y=Math.random(),this}}vt.prototype.isVector2=!0;class yt{constructor(){this.elements=[1,0,0,0,1,0,0,0,1],arguments.length>0&&console.error("THREE.Matrix3: the constructor no longer reads arguments. use .set() instead.")}set(t,e,n,i,r,s,a,o,l){const c=this.elements;return c[0]=t,c[1]=i,c[2]=a,c[3]=e,c[4]=r,c[5]=o,c[6]=n,c[7]=s,c[8]=l,this}identity(){return this.set(1,0,0,0,1,0,0,0,1),this}copy(t){const e=this.elements,n=t.elements;return e[0]=n[0],e[1]=n[1],e[2]=n[2],e[3]=n[3],e[4]=n[4],e[5]=n[5],e[6]=n[6],e[7]=n[7],e[8]=n[8],this}extractBasis(t,e,n){return t.setFromMatrix3Column(this,0),e.setFromMatrix3Column(this,1),n.setFromMatrix3Column(this,2),this}setFromMatrix4(t){const e=t.elements;return this.set(e[0],e[4],e[8],e[1],e[5],e[9],e[2],e[6],e[10]),this}multiply(t){return this.multiplyMatrices(this,t)}premultiply(t){return this.multiplyMatrices(t,this)}multiplyMatrices(t,e){const n=t.elements,i=e.elements,r=this.elements,s=n[0],a=n[3],o=n[6],l=n[1],c=n[4],h=n[7],u=n[2],d=n[5],p=n[8],m=i[0],f=i[3],g=i[6],v=i[1],y=i[4],x=i[7],_=i[2],w=i[5],b=i[8];return r[0]=s*m+a*v+o*_,r[3]=s*f+a*y+o*w,r[6]=s*g+a*x+o*b,r[1]=l*m+c*v+h*_,r[4]=l*f+c*y+h*w,r[7]=l*g+c*x+h*b,r[2]=u*m+d*v+p*_,r[5]=u*f+d*y+p*w,r[8]=u*g+d*x+p*b,this}multiplyScalar(t){const e=this.elements;return e[0]*=t,e[3]*=t,e[6]*=t,e[1]*=t,e[4]*=t,e[7]*=t,e[2]*=t,e[5]*=t,e[8]*=t,this}determinant(){const t=this.elements,e=t[0],n=t[1],i=t[2],r=t[3],s=t[4],a=t[5],o=t[6],l=t[7],c=t[8];return e*s*c-e*a*l-n*r*c+n*a*o+i*r*l-i*s*o}invert(){const t=this.elements,e=t[0],n=t[1],i=t[2],r=t[3],s=t[4],a=t[5],o=t[6],l=t[7],c=t[8],h=c*s-a*l,u=a*o-c*r,d=l*r-s*o,p=e*h+n*u+i*d;if(0===p)return this.set(0,0,0,0,0,0,0,0,0);const m=1/p;return t[0]=h*m,t[1]=(i*l-c*n)*m,t[2]=(a*n-i*s)*m,t[3]=u*m,t[4]=(c*e-i*o)*m,t[5]=(i*r-a*e)*m,t[6]=d*m,t[7]=(n*o-l*e)*m,t[8]=(s*e-n*r)*m,this}transpose(){let t;const e=this.elements;return t=e[1],e[1]=e[3],e[3]=t,t=e[2],e[2]=e[6],e[6]=t,t=e[5],e[5]=e[7],e[7]=t,this}getNormalMatrix(t){return this.setFromMatrix4(t).invert().transpose()}transposeIntoArray(t){const e=this.elements;return t[0]=e[0],t[1]=e[3],t[2]=e[6],t[3]=e[1],t[4]=e[4],t[5]=e[7],t[6]=e[2],t[7]=e[5],t[8]=e[8],this}setUvTransform(t,e,n,i,r,s,a){const o=Math.cos(r),l=Math.sin(r);return this.set(n*o,n*l,-n*(o*s+l*a)+s+t,-i*l,i*o,-i*(-l*s+o*a)+a+e,0,0,1),this}scale(t,e){const n=this.elements;return n[0]*=t,n[3]*=t,n[6]*=t,n[1]*=e,n[4]*=e,n[7]*=e,this}rotate(t){const e=Math.cos(t),n=Math.sin(t),i=this.elements,r=i[0],s=i[3],a=i[6],o=i[1],l=i[4],c=i[7];return i[0]=e*r+n*o,i[3]=e*s+n*l,i[6]=e*a+n*c,i[1]=-n*r+e*o,i[4]=-n*s+e*l,i[7]=-n*a+e*c,this}translate(t,e){const n=this.elements;return n[0]+=t*n[2],n[3]+=t*n[5],n[6]+=t*n[8],n[1]+=e*n[2],n[4]+=e*n[5],n[7]+=e*n[8],this}equals(t){const e=this.elements,n=t.elements;for(let t=0;t<9;t++)if(e[t]!==n[t])return!1;return!0}fromArray(t,e=0){for(let n=0;n<9;n++)this.elements[n]=t[n+e];return this}toArray(t=[],e=0){const n=this.elements;return t[e]=n[0],t[e+1]=n[1],t[e+2]=n[2],t[e+3]=n[3],t[e+4]=n[4],t[e+5]=n[5],t[e+6]=n[6],t[e+7]=n[7],t[e+8]=n[8],t}clone(){return(new this.constructor).fromArray(this.elements)}}let xt;yt.prototype.isMatrix3=!0;class _t{static getDataURL(t){if(/^data:/i.test(t.src))return t.src;if("undefined"==typeof HTMLCanvasElement)return t.src;let e;if(t instanceof HTMLCanvasElement)e=t;else{void 0===xt&&(xt=document.createElementNS("http://www.w3.org/1999/xhtml","canvas")),xt.width=t.width,xt.height=t.height;const n=xt.getContext("2d");t instanceof ImageData?n.putImageData(t,0,0):n.drawImage(t,0,0,t.width,t.height),e=xt}return e.width>2048||e.height>2048?(console.warn("THREE.ImageUtils.getDataURL: Image converted to jpg for performance reasons",t),e.toDataURL("image/jpeg",.6)):e.toDataURL("image/png")}}let wt=0;class bt extends rt{constructor(t=bt.DEFAULT_IMAGE,e=bt.DEFAULT_MAPPING,n=1001,i=1001,r=1006,s=1008,a=1023,o=1009,l=1,c=3e3){super(),Object.defineProperty(this,"id",{value:wt++}),this.uuid=ct(),this.name="",this.image=t,this.mipmaps=[],this.mapping=e,this.wrapS=n,this.wrapT=i,this.magFilter=r,this.minFilter=s,this.anisotropy=l,this.format=a,this.internalFormat=null,this.type=o,this.offset=new vt(0,0),this.repeat=new vt(1,1),this.center=new vt(0,0),this.rotation=0,this.matrixAutoUpdate=!0,this.matrix=new yt,this.generateMipmaps=!0,this.premultiplyAlpha=!1,this.flipY=!0,this.unpackAlignment=4,this.encoding=c,this.version=0,this.onUpdate=null}updateMatrix(){this.matrix.setUvTransform(this.offset.x,this.offset.y,this.repeat.x,this.repeat.y,this.rotation,this.center.x,this.center.y)}clone(){return(new this.constructor).copy(this)}copy(t){return this.name=t.name,this.image=t.image,this.mipmaps=t.mipmaps.slice(0),this.mapping=t.mapping,this.wrapS=t.wrapS,this.wrapT=t.wrapT,this.magFilter=t.magFilter,this.minFilter=t.minFilter,this.anisotropy=t.anisotropy,this.format=t.format,this.internalFormat=t.internalFormat,this.type=t.type,this.offset.copy(t.offset),this.repeat.copy(t.repeat),this.center.copy(t.center),this.rotation=t.rotation,this.matrixAutoUpdate=t.matrixAutoUpdate,this.matrix.copy(t.matrix),this.generateMipmaps=t.generateMipmaps,this.premultiplyAlpha=t.premultiplyAlpha,this.flipY=t.flipY,this.unpackAlignment=t.unpackAlignment,this.encoding=t.encoding,this}toJSON(t){const e=void 0===t||"string"==typeof t;if(!e&&void 0!==t.textures[this.uuid])return t.textures[this.uuid];const n={metadata:{version:4.5,type:"Texture",generator:"Texture.toJSON"},uuid:this.uuid,name:this.name,mapping:this.mapping,repeat:[this.repeat.x,this.repeat.y],offset:[this.offset.x,this.offset.y],center:[this.center.x,this.center.y],rotation:this.rotation,wrap:[this.wrapS,this.wrapT],format:this.format,type:this.type,encoding:this.encoding,minFilter:this.minFilter,magFilter:this.magFilter,anisotropy:this.anisotropy,flipY:this.flipY,premultiplyAlpha:this.premultiplyAlpha,unpackAlignment:this.unpackAlignment};if(void 0!==this.image){const i=this.image;if(void 0===i.uuid&&(i.uuid=ct()),!e&&void 0===t.images[i.uuid]){let e;if(Array.isArray(i)){e=[];for(let t=0,n=i.length;t<n;t++)i[t].isDataTexture?e.push(Mt(i[t].image)):e.push(Mt(i[t]))}else e=Mt(i);t.images[i.uuid]={uuid:i.uuid,url:e}}n.image=i.uuid}return e||(t.textures[this.uuid]=n),n}dispose(){this.dispatchEvent({type:"dispose"})}transformUv(t){if(this.mapping!==i)return t;if(t.applyMatrix3(this.matrix),t.x<0||t.x>1)switch(this.wrapS){case h:t.x=t.x-Math.floor(t.x);break;case u:t.x=t.x<0?0:1;break;case d:1===Math.abs(Math.floor(t.x)%2)?t.x=Math.ceil(t.x)-t.x:t.x=t.x-Math.floor(t.x)}if(t.y<0||t.y>1)switch(this.wrapT){case h:t.y=t.y-Math.floor(t.y);break;case u:t.y=t.y<0?0:1;break;case d:1===Math.abs(Math.floor(t.y)%2)?t.y=Math.ceil(t.y)-t.y:t.y=t.y-Math.floor(t.y)}return this.flipY&&(t.y=1-t.y),t}set needsUpdate(t){!0===t&&this.version++}}function Mt(t){return"undefined"!=typeof HTMLImageElement&&t instanceof HTMLImageElement||"undefined"!=typeof HTMLCanvasElement&&t instanceof HTMLCanvasElement||"undefined"!=typeof ImageBitmap&&t instanceof ImageBitmap?_t.getDataURL(t):t.data?{data:Array.prototype.slice.call(t.data),width:t.width,height:t.height,type:t.data.constructor.name}:(console.warn("THREE.Texture: Unable to serialize Texture."),{})}bt.DEFAULT_IMAGE=void 0,bt.DEFAULT_MAPPING=i,bt.prototype.isTexture=!0;class St{constructor(t=0,e=0,n=0,i=1){this.x=t,this.y=e,this.z=n,this.w=i}get width(){return this.z}set width(t){this.z=t}get height(){return this.w}set height(t){this.w=t}set(t,e,n,i){return this.x=t,this.y=e,this.z=n,this.w=i,this}setScalar(t){return this.x=t,this.y=t,this.z=t,this.w=t,this}setX(t){return this.x=t,this}setY(t){return this.y=t,this}setZ(t){return this.z=t,this}setW(t){return this.w=t,this}setComponent(t,e){switch(t){case 0:this.x=e;break;case 1:this.y=e;break;case 2:this.z=e;break;case 3:this.w=e;break;default:throw new Error("index is out of range: "+t)}return this}getComponent(t){switch(t){case 0:return this.x;case 1:return this.y;case 2:return this.z;case 3:return this.w;default:throw new Error("index is out of range: "+t)}}clone(){return new this.constructor(this.x,this.y,this.z,this.w)}copy(t){return this.x=t.x,this.y=t.y,this.z=t.z,this.w=void 0!==t.w?t.w:1,this}add(t,e){return void 0!==e?(console.warn("THREE.Vector4: .add() now only accepts one argument. Use .addVectors( a, b ) instead."),this.addVectors(t,e)):(this.x+=t.x,this.y+=t.y,this.z+=t.z,this.w+=t.w,this)}addScalar(t){return this.x+=t,this.y+=t,this.z+=t,this.w+=t,this}addVectors(t,e){return this.x=t.x+e.x,this.y=t.y+e.y,this.z=t.z+e.z,this.w=t.w+e.w,this}addScaledVector(t,e){return this.x+=t.x*e,this.y+=t.y*e,this.z+=t.z*e,this.w+=t.w*e,this}sub(t,e){return void 0!==e?(console.warn("THREE.Vector4: .sub() now only accepts one argument. Use .subVectors( a, b ) instead."),this.subVectors(t,e)):(this.x-=t.x,this.y-=t.y,this.z-=t.z,this.w-=t.w,this)}subScalar(t){return this.x-=t,this.y-=t,this.z-=t,this.w-=t,this}subVectors(t,e){return this.x=t.x-e.x,this.y=t.y-e.y,this.z=t.z-e.z,this.w=t.w-e.w,this}multiply(t){return this.x*=t.x,this.y*=t.y,this.z*=t.z,this.w*=t.w,this}multiplyScalar(t){return this.x*=t,this.y*=t,this.z*=t,this.w*=t,this}applyMatrix4(t){const e=this.x,n=this.y,i=this.z,r=this.w,s=t.elements;return this.x=s[0]*e+s[4]*n+s[8]*i+s[12]*r,this.y=s[1]*e+s[5]*n+s[9]*i+s[13]*r,this.z=s[2]*e+s[6]*n+s[10]*i+s[14]*r,this.w=s[3]*e+s[7]*n+s[11]*i+s[15]*r,this}divideScalar(t){return this.multiplyScalar(1/t)}setAxisAngleFromQuaternion(t){this.w=2*Math.acos(t.w);const e=Math.sqrt(1-t.w*t.w);return e<1e-4?(this.x=1,this.y=0,this.z=0):(this.x=t.x/e,this.y=t.y/e,this.z=t.z/e),this}setAxisAngleFromRotationMatrix(t){let e,n,i,r;const s=.01,a=.1,o=t.elements,l=o[0],c=o[4],h=o[8],u=o[1],d=o[5],p=o[9],m=o[2],f=o[6],g=o[10];if(Math.abs(c-u)<s&&Math.abs(h-m)<s&&Math.abs(p-f)<s){if(Math.abs(c+u)<a&&Math.abs(h+m)<a&&Math.abs(p+f)<a&&Math.abs(l+d+g-3)<a)return this.set(1,0,0,0),this;e=Math.PI;const t=(l+1)/2,o=(d+1)/2,v=(g+1)/2,y=(c+u)/4,x=(h+m)/4,_=(p+f)/4;return t>o&&t>v?t<s?(n=0,i=.707106781,r=.707106781):(n=Math.sqrt(t),i=y/n,r=x/n):o>v?o<s?(n=.707106781,i=0,r=.707106781):(i=Math.sqrt(o),n=y/i,r=_/i):v<s?(n=.707106781,i=.707106781,r=0):(r=Math.sqrt(v),n=x/r,i=_/r),this.set(n,i,r,e),this}let v=Math.sqrt((f-p)*(f-p)+(h-m)*(h-m)+(u-c)*(u-c));return Math.abs(v)<.001&&(v=1),this.x=(f-p)/v,this.y=(h-m)/v,this.z=(u-c)/v,this.w=Math.acos((l+d+g-1)/2),this}min(t){return this.x=Math.min(this.x,t.x),this.y=Math.min(this.y,t.y),this.z=Math.min(this.z,t.z),this.w=Math.min(this.w,t.w),this}max(t){return this.x=Math.max(this.x,t.x),this.y=Math.max(this.y,t.y),this.z=Math.max(this.z,t.z),this.w=Math.max(this.w,t.w),this}clamp(t,e){return this.x=Math.max(t.x,Math.min(e.x,this.x)),this.y=Math.max(t.y,Math.min(e.y,this.y)),this.z=Math.max(t.z,Math.min(e.z,this.z)),this.w=Math.max(t.w,Math.min(e.w,this.w)),this}clampScalar(t,e){return this.x=Math.max(t,Math.min(e,this.x)),this.y=Math.max(t,Math.min(e,this.y)),this.z=Math.max(t,Math.min(e,this.z)),this.w=Math.max(t,Math.min(e,this.w)),this}clampLength(t,e){const n=this.length();return this.divideScalar(n||1).multiplyScalar(Math.max(t,Math.min(e,n)))}floor(){return this.x=Math.floor(this.x),this.y=Math.floor(this.y),this.z=Math.floor(this.z),this.w=Math.floor(this.w),this}ceil(){return this.x=Math.ceil(this.x),this.y=Math.ceil(this.y),this.z=Math.ceil(this.z),this.w=Math.ceil(this.w),this}round(){return this.x=Math.round(this.x),this.y=Math.round(this.y),this.z=Math.round(this.z),this.w=Math.round(this.w),this}roundToZero(){return this.x=this.x<0?Math.ceil(this.x):Math.floor(this.x),this.y=this.y<0?Math.ceil(this.y):Math.floor(this.y),this.z=this.z<0?Math.ceil(this.z):Math.floor(this.z),this.w=this.w<0?Math.ceil(this.w):Math.floor(this.w),this}negate(){return this.x=-this.x,this.y=-this.y,this.z=-this.z,this.w=-this.w,this}dot(t){return this.x*t.x+this.y*t.y+this.z*t.z+this.w*t.w}lengthSq(){return this.x*this.x+this.y*this.y+this.z*this.z+this.w*this.w}length(){return Math.sqrt(this.x*this.x+this.y*this.y+this.z*this.z+this.w*this.w)}manhattanLength(){return Math.abs(this.x)+Math.abs(this.y)+Math.abs(this.z)+Math.abs(this.w)}normalize(){return this.divideScalar(this.length()||1)}setLength(t){return this.normalize().multiplyScalar(t)}lerp(t,e){return this.x+=(t.x-this.x)*e,this.y+=(t.y-this.y)*e,this.z+=(t.z-this.z)*e,this.w+=(t.w-this.w)*e,this}lerpVectors(t,e,n){return this.x=t.x+(e.x-t.x)*n,this.y=t.y+(e.y-t.y)*n,this.z=t.z+(e.z-t.z)*n,this.w=t.w+(e.w-t.w)*n,this}equals(t){return t.x===this.x&&t.y===this.y&&t.z===this.z&&t.w===this.w}fromArray(t,e=0){return this.x=t[e],this.y=t[e+1],this.z=t[e+2],this.w=t[e+3],this}toArray(t=[],e=0){return t[e]=this.x,t[e+1]=this.y,t[e+2]=this.z,t[e+3]=this.w,t}fromBufferAttribute(t,e,n){return void 0!==n&&console.warn("THREE.Vector4: offset has been removed from .fromBufferAttribute()."),this.x=t.getX(e),this.y=t.getY(e),this.z=t.getZ(e),this.w=t.getW(e),this}random(){return this.x=Math.random(),this.y=Math.random(),this.z=Math.random(),this.w=Math.random(),this}}St.prototype.isVector4=!0;class Tt extends rt{constructor(t,e,n){super(),this.width=t,this.height=e,this.depth=1,this.scissor=new St(0,0,t,e),this.scissorTest=!1,this.viewport=new St(0,0,t,e),n=n||{},this.texture=new bt(void 0,n.mapping,n.wrapS,n.wrapT,n.magFilter,n.minFilter,n.format,n.type,n.anisotropy,n.encoding),this.texture.image={},this.texture.image.width=t,this.texture.image.height=e,this.texture.image.depth=1,this.texture.generateMipmaps=void 0!==n.generateMipmaps&&n.generateMipmaps,this.texture.minFilter=void 0!==n.minFilter?n.minFilter:g,this.depthBuffer=void 0===n.depthBuffer||n.depthBuffer,this.stencilBuffer=void 0!==n.stencilBuffer&&n.stencilBuffer,this.depthTexture=void 0!==n.depthTexture?n.depthTexture:null}setTexture(t){t.image={width:this.width,height:this.height,depth:this.depth},this.texture=t}setSize(t,e,n=1){this.width===t&&this.height===e&&this.depth===n||(this.width=t,this.height=e,this.depth=n,this.texture.image.width=t,this.texture.image.height=e,this.texture.image.depth=n,this.dispose()),this.viewport.set(0,0,t,e),this.scissor.set(0,0,t,e)}clone(){return(new this.constructor).copy(this)}copy(t){return this.width=t.width,this.height=t.height,this.depth=t.depth,this.viewport.copy(t.viewport),this.texture=t.texture.clone(),this.depthBuffer=t.depthBuffer,this.stencilBuffer=t.stencilBuffer,this.depthTexture=t.depthTexture,this}dispose(){this.dispatchEvent({type:"dispose"})}}Tt.prototype.isWebGLRenderTarget=!0;class Et extends Tt{constructor(t,e,n){super(t,e,n),this.samples=4}copy(t){return super.copy.call(this,t),this.samples=t.samples,this}}Et.prototype.isWebGLMultisampleRenderTarget=!0;class At{constructor(t=0,e=0,n=0,i=1){this._x=t,this._y=e,this._z=n,this._w=i}static slerp(t,e,n,i){return console.warn("THREE.Quaternion: Static .slerp() has been deprecated. Use qm.slerpQuaternions( qa, qb, t ) instead."),n.slerpQuaternions(t,e,i)}static slerpFlat(t,e,n,i,r,s,a){let o=n[i+0],l=n[i+1],c=n[i+2],h=n[i+3];const u=r[s+0],d=r[s+1],p=r[s+2],m=r[s+3];if(0===a)return t[e+0]=o,t[e+1]=l,t[e+2]=c,void(t[e+3]=h);if(1===a)return t[e+0]=u,t[e+1]=d,t[e+2]=p,void(t[e+3]=m);if(h!==m||o!==u||l!==d||c!==p){let t=1-a;const e=o*u+l*d+c*p+h*m,n=e>=0?1:-1,i=1-e*e;if(i>Number.EPSILON){const r=Math.sqrt(i),s=Math.atan2(r,e*n);t=Math.sin(t*s)/r,a=Math.sin(a*s)/r}const r=a*n;if(o=o*t+u*r,l=l*t+d*r,c=c*t+p*r,h=h*t+m*r,t===1-a){const t=1/Math.sqrt(o*o+l*l+c*c+h*h);o*=t,l*=t,c*=t,h*=t}}t[e]=o,t[e+1]=l,t[e+2]=c,t[e+3]=h}static multiplyQuaternionsFlat(t,e,n,i,r,s){const a=n[i],o=n[i+1],l=n[i+2],c=n[i+3],h=r[s],u=r[s+1],d=r[s+2],p=r[s+3];return t[e]=a*p+c*h+o*d-l*u,t[e+1]=o*p+c*u+l*h-a*d,t[e+2]=l*p+c*d+a*u-o*h,t[e+3]=c*p-a*h-o*u-l*d,t}get x(){return this._x}set x(t){this._x=t,this._onChangeCallback()}get y(){return this._y}set y(t){this._y=t,this._onChangeCallback()}get z(){return this._z}set z(t){this._z=t,this._onChangeCallback()}get w(){return this._w}set w(t){this._w=t,this._onChangeCallback()}set(t,e,n,i){return this._x=t,this._y=e,this._z=n,this._w=i,this._onChangeCallback(),this}clone(){return new this.constructor(this._x,this._y,this._z,this._w)}copy(t){return this._x=t.x,this._y=t.y,this._z=t.z,this._w=t.w,this._onChangeCallback(),this}setFromEuler(t,e){if(!t||!t.isEuler)throw new Error("THREE.Quaternion: .setFromEuler() now expects an Euler rotation rather than a Vector3 and order.");const n=t._x,i=t._y,r=t._z,s=t._order,a=Math.cos,o=Math.sin,l=a(n/2),c=a(i/2),h=a(r/2),u=o(n/2),d=o(i/2),p=o(r/2);switch(s){case"XYZ":this._x=u*c*h+l*d*p,this._y=l*d*h-u*c*p,this._z=l*c*p+u*d*h,this._w=l*c*h-u*d*p;break;case"YXZ":this._x=u*c*h+l*d*p,this._y=l*d*h-u*c*p,this._z=l*c*p-u*d*h,this._w=l*c*h+u*d*p;break;case"ZXY":this._x=u*c*h-l*d*p,this._y=l*d*h+u*c*p,this._z=l*c*p+u*d*h,this._w=l*c*h-u*d*p;break;case"ZYX":this._x=u*c*h-l*d*p,this._y=l*d*h+u*c*p,this._z=l*c*p-u*d*h,this._w=l*c*h+u*d*p;break;case"YZX":this._x=u*c*h+l*d*p,this._y=l*d*h+u*c*p,this._z=l*c*p-u*d*h,this._w=l*c*h-u*d*p;break;case"XZY":this._x=u*c*h-l*d*p,this._y=l*d*h-u*c*p,this._z=l*c*p+u*d*h,this._w=l*c*h+u*d*p;break;default:console.warn("THREE.Quaternion: .setFromEuler() encountered an unknown order: "+s)}return!1!==e&&this._onChangeCallback(),this}setFromAxisAngle(t,e){const n=e/2,i=Math.sin(n);return this._x=t.x*i,this._y=t.y*i,this._z=t.z*i,this._w=Math.cos(n),this._onChangeCallback(),this}setFromRotationMatrix(t){const e=t.elements,n=e[0],i=e[4],r=e[8],s=e[1],a=e[5],o=e[9],l=e[2],c=e[6],h=e[10],u=n+a+h;if(u>0){const t=.5/Math.sqrt(u+1);this._w=.25/t,this._x=(c-o)*t,this._y=(r-l)*t,this._z=(s-i)*t}else if(n>a&&n>h){const t=2*Math.sqrt(1+n-a-h);this._w=(c-o)/t,this._x=.25*t,this._y=(i+s)/t,this._z=(r+l)/t}else if(a>h){const t=2*Math.sqrt(1+a-n-h);this._w=(r-l)/t,this._x=(i+s)/t,this._y=.25*t,this._z=(o+c)/t}else{const t=2*Math.sqrt(1+h-n-a);this._w=(s-i)/t,this._x=(r+l)/t,this._y=(o+c)/t,this._z=.25*t}return this._onChangeCallback(),this}setFromUnitVectors(t,e){let n=t.dot(e)+1;return n<Number.EPSILON?(n=0,Math.abs(t.x)>Math.abs(t.z)?(this._x=-t.y,this._y=t.x,this._z=0,this._w=n):(this._x=0,this._y=-t.z,this._z=t.y,this._w=n)):(this._x=t.y*e.z-t.z*e.y,this._y=t.z*e.x-t.x*e.z,this._z=t.x*e.y-t.y*e.x,this._w=n),this.normalize()}angleTo(t){return 2*Math.acos(Math.abs(ht(this.dot(t),-1,1)))}rotateTowards(t,e){const n=this.angleTo(t);if(0===n)return this;const i=Math.min(1,e/n);return this.slerp(t,i),this}identity(){return this.set(0,0,0,1)}invert(){return this.conjugate()}conjugate(){return this._x*=-1,t
+
+[part of line 1 of 4 cut (539 KB); full output saved to /home/aiman/.local/share/opencode/shell/c2c48204e635bee8f7af2f74692aa988725d092a/sh_239c289cf0023O2eqepbwOsiU7.out]
+
+t.type,t.data),width:t.width,height:t.height}:null}if(void 0!==t&&t.length>0){const n=new sl(e);r=new hl(n),r.setCrossOrigin(this.crossOrigin);for(let e=0,n=t.length;e<n;e++){const n=t[e],r=n.url;if(Array.isArray(r)){i[n.uuid]=[];for(let t=0,e=r.length;t<e;t++){const e=s(r[t]);null!==e&&(e instanceof HTMLImageElement?i[n.uuid].push(e):i[n.uuid].push(new ii(e.data,e.width,e.height)))}}else{const t=s(n.url);null!==t&&(i[n.uuid]=t)}}}return i}parseTextures(t,e){function n(t,e){return"number"==typeof t?t:(console.warn("THREE.ObjectLoader.parseTexture: Constant should be in numeric form.",t),e[t])}const i={};if(void 0!==t)for(let r=0,s=t.length;r<s;r++){const s=t[r];let a;void 0===s.image&&console.warn('THREE.ObjectLoader: No "image" specified for',s.uuid),void 0===e[s.image]&&console.warn("THREE.ObjectLoader: Undefined image",s.image);const o=e[s.image];Array.isArray(o)?(a=new ei(o),6===o.length&&(a.needsUpdate=!0)):(a=o&&o.data?new ii(o.data,o.width,o.height):new bt(o),o&&(a.needsUpdate=!0)),a.uuid=s.uuid,void 0!==s.name&&(a.name=s.name),void 0!==s.mapping&&(a.mapping=n(s.mapping,lc)),void 0!==s.offset&&a.offset.fromArray(s.offset),void 0!==s.repeat&&a.repeat.fromArray(s.repeat),void 0!==s.center&&a.center.fromArray(s.center),void 0!==s.rotation&&(a.rotation=s.rotation),void 0!==s.wrap&&(a.wrapS=n(s.wrap[0],cc),a.wrapT=n(s.wrap[1],cc)),void 0!==s.format&&(a.format=s.format),void 0!==s.type&&(a.type=s.type),void 0!==s.encoding&&(a.encoding=s.encoding),void 0!==s.minFilter&&(a.minFilter=n(s.minFilter,hc)),void 0!==s.magFilter&&(a.magFilter=n(s.magFilter,hc)),void 0!==s.anisotropy&&(a.anisotropy=s.anisotropy),void 0!==s.flipY&&(a.flipY=s.flipY),void 0!==s.premultiplyAlpha&&(a.premultiplyAlpha=s.premultiplyAlpha),void 0!==s.unpackAlignment&&(a.unpackAlignment=s.unpackAlignment),i[s.uuid]=a}return i}parseObject(t,e,n,i){let r,s,a;function o(t){return void 0===e[t]&&console.warn("THREE.ObjectLoader: Undefined geometry",t),e[t]}function l(t){if(void 0!==t){if(Array.isArray(t)){const e=[];for(let i=0,r=t.length;i<r;i++){const r=t[i];void 0===n[r]&&console.warn("THREE.ObjectLoader: Undefined material",r),e.push(n[r])}return e}return void 0===n[t]&&console.warn("THREE.ObjectLoader: Undefined material",t),n[t]}}switch(t.type){case"Scene":r=new Ts,void 0!==t.background&&Number.isInteger(t.background)&&(r.background=new tn(t.background)),void 0!==t.fog&&("Fog"===t.fog.type?r.fog=new Ss(t.fog.color,t.fog.near,t.fog.far):"FogExp2"===t.fog.type&&(r.fog=new Ms(t.fog.color,t.fog.density)));break;case"PerspectiveCamera":r=new Kn(t.fov,t.aspect,t.near,t.far),void 0!==t.focus&&(r.focus=t.focus),void 0!==t.zoom&&(r.zoom=t.zoom),void 0!==t.filmGauge&&(r.filmGauge=t.filmGauge),void 0!==t.filmOffset&&(r.filmOffset=t.filmOffset),void 0!==t.view&&(r.view=Object.assign({},t.view));break;case"OrthographicCamera":r=new Jl(t.left,t.right,t.top,t.bottom,t.near,t.far),void 0!==t.zoom&&(r.zoom=t.zoom),void 0!==t.view&&(r.view=Object.assign({},t.view));break;case"AmbientLight":r=new $l(t.color,t.intensity);break;case"DirectionalLight":r=new Kl(t.color,t.intensity);break;case"PointLight":r=new Zl(t.color,t.intensity,t.distance,t.decay);break;case"RectAreaLight":r=new tc(t.color,t.intensity,t.width,t.height);break;case"SpotLight":r=new Wl(t.color,t.intensity,t.distance,t.angle,t.penumbra,t.decay);break;case"HemisphereLight":r=new Ol(t.color,t.groundColor,t.intensity);break;case"LightProbe":r=(new nc).fromJSON(t);break;case"SkinnedMesh":s=o(t.geometry),a=l(t.material),r=new $s(s,a),void 0!==t.bindMode&&(r.bindMode=t.bindMode),void 0!==t.bindMatrix&&r.bindMatrix.fromArray(t.bindMatrix),void 0!==t.skeleton&&(r.skeleton=t.skeleton);break;case"Mesh":s=o(t.geometry),a=l(t.material),r=new Wn(s,a);break;case"InstancedMesh":s=o(t.geometry),a=l(t.material);const e=t.count,n=t.instanceMatrix,i=t.instanceColor;r=new la(s,a,e),r.instanceMatrix=new sn(new Float32Array(n.array),16),void 0!==i&&(r.instanceColor=new sn(new Float32Array(i.array),i.itemSize));break;case"LOD":r=new Xs;break;case"Line":r=new fa(o(t.geometry),l(t.material));break;case"LineLoop":r=new xa(o(t.geometry),l(t.material));break;case"LineSegments":r=new ya(o(t.geometry),l(t.material));break;case"PointCloud":case"Points":r=new Ta(o(t.geometry),l(t.material));break;case"Sprite":r=new Vs(l(t.material));break;case"Group":r=new gs;break;case"Bone":r=new ta;break;default:r=new Ce}if(r.uuid=t.uuid,void 0!==t.name&&(r.name=t.name),void 0!==t.matrix?(r.matrix.fromArray(t.matrix),void 0!==t.matrixAutoUpdate&&(r.matrixAutoUpdate=t.matrixAutoUpdate),r.matrixAutoUpdate&&r.matrix.decompose(r.position,r.quaternion,r.scale)):(void 0!==t.position&&r.position.fromArray(t.position),void 0!==t.rotation&&r.rotation.fromArray(t.rotation),void 0!==t.quaternion&&r.quaternion.fromArray(t.quaternion),void 0!==t.scale&&r.scale.fromArray(t.scale)),void 0!==t.castShadow&&(r.castShadow=t.castShadow),void 0!==t.receiveShadow&&(r.receiveShadow=t.receiveShadow),t.shadow&&(void 0!==t.shadow.bias&&(r.shadow.bias=t.shadow.bias),void 0!==t.shadow.normalBias&&(r.shadow.normalBias=t.shadow.normalBias),void 0!==t.shadow.radius&&(r.shadow.radius=t.shadow.radius),void 0!==t.shadow.mapSize&&r.shadow.mapSize.fromArray(t.shadow.mapSize),void 0!==t.shadow.camera&&(r.shadow.camera=this.parseObject(t.shadow.camera))),void 0!==t.visible&&(r.visible=t.visible),void 0!==t.frustumCulled&&(r.frustumCulled=t.frustumCulled),void 0!==t.renderOrder&&(r.renderOrder=t.renderOrder),void 0!==t.userData&&(r.userData=t.userData),void 0!==t.layers&&(r.layers.mask=t.layers),void 0!==t.children){const s=t.children;for(let t=0;t<s.length;t++)r.add(this.parseObject(s[t],e,n,i))}if(void 0!==t.animations){const e=t.animations;for(let t=0;t<e.length;t++){const n=e[t];r.animations.push(i[n])}}if("LOD"===t.type){void 0!==t.autoUpdate&&(r.autoUpdate=t.autoUpdate);const e=t.levels;for(let t=0;t<e.length;t++){const n=e[t],i=r.getObjectByProperty("uuid",n.object);void 0!==i&&r.addLevel(i,n.distance)}}return r}bindSkeletons(t,e){0!==Object.keys(e).length&&t.traverse((function(t){if(!0===t.isSkinnedMesh&&void 0!==t.skeleton){const n=e[t.skeleton];void 0===n?console.warn("THREE.ObjectLoader: No skeleton found with UUID:",t.skeleton):t.bind(n,t.bindMatrix)}}))}setTexturePath(t){return console.warn("THREE.ObjectLoader: .setTexturePath() has been renamed to .setResourcePath()."),this.setResourcePath(t)}},t.ObjectSpaceNormalMap=1,t.OctahedronBufferGeometry=_o,t.OctahedronGeometry=_o,t.OneFactor=201,t.OneMinusDstAlphaFactor=207,t.OneMinusDstColorFactor=209,t.OneMinusSrcAlphaFactor=205,t.OneMinusSrcColorFactor=203,t.OrthographicCamera=Jl,t.PCFShadowMap=1,t.PCFSoftShadowMap=2,t.PMREMGenerator=class{constructor(t){this._renderer=t,this._pingPongRenderTarget=null,this._blurMaterial=function(t){const e=new Float32Array(t),n=new Lt(0,1,0);return new Io({name:"SphericalGaussianBlur",defines:{n:t},uniforms:{envMap:{value:null},samples:{value:1},weights:{value:e},latitudinal:{value:!1},dTheta:{value:0},mipInt:{value:0},poleAxis:{value:n},inputEncoding:{value:Nh[3e3]},outputEncoding:{value:Nh[3e3]}},vertexShader:$h(),fragmentShader:`\n\n\t\t\tprecision mediump float;\n\t\t\tprecision mediump int;\n\n\t\t\tvarying vec3 vOutputDirection;\n\n\t\t\tuniform sampler2D envMap;\n\t\t\tuniform int samples;\n\t\t\tuniform float weights[ n ];\n\t\t\tuniform bool latitudinal;\n\t\t\tuniform float dTheta;\n\t\t\tuniform float mipInt;\n\t\t\tuniform vec3 poleAxis;\n\n\t\t\t${tu()}\n\n\t\t\t#define ENVMAP_TYPE_CUBE_UV\n\t\t\t#include <cube_uv_reflection_fragment>\n\n\t\t\tvec3 getSample( float theta, vec3 axis ) {\n\n\t\t\t\tfloat cosTheta = cos( theta );\n\t\t\t\t// Rodrigues' axis-angle rotation\n\t\t\t\tvec3 sampleDirection = vOutputDirection * cosTheta\n\t\t\t\t\t+ cross( axis, vOutputDirection ) * sin( theta )\n\t\t\t\t\t+ axis * dot( axis, vOutputDirection ) * ( 1.0 - cosTheta );\n\n\t\t\t\treturn bilinearCubeUV( envMap, sampleDirection, mipInt );\n\n\t\t\t}\n\n\t\t\tvoid main() {\n\n\t\t\t\tvec3 axis = latitudinal ? poleAxis : cross( poleAxis, vOutputDirection );\n\n\t\t\t\tif ( all( equal( axis, vec3( 0.0 ) ) ) ) {\n\n\t\t\t\t\taxis = vec3( vOutputDirection.z, 0.0, - vOutputDirection.x );\n\n\t\t\t\t}\n\n\t\t\t\taxis = normalize( axis );\n\n\t\t\t\tgl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 );\n\t\t\t\tgl_FragColor.rgb += weights[ 0 ] * getSample( 0.0, axis );\n\n\t\t\t\tfor ( int i = 1; i < n; i++ ) {\n\n\t\t\t\t\tif ( i >= samples ) {\n\n\t\t\t\t\t\tbreak;\n\n\t\t\t\t\t}\n\n\t\t\t\t\tfloat theta = dTheta * float( i );\n\t\t\t\t\tgl_FragColor.rgb += weights[ i ] * getSample( -1.0 * theta, axis );\n\t\t\t\t\tgl_FragColor.rgb += weights[ i ] * getSample( theta, axis );\n\n\t\t\t\t}\n\n\t\t\t\tgl_FragColor = linearToOutputTexel( gl_FragColor );\n\n\t\t\t}\n\t\t`,blending:0,depthTest:!1,depthWrite:!1})}(Ih),this._equirectShader=null,this._cubemapShader=null,this._compileMaterial(this._blurMaterial)}fromScene(t,e=0,n=.1,i=100){kh=this._renderer.getRenderTarget();const r=this._allocateTargets();return this._sceneToCubeUV(t,n,i,r),e>0&&this._blur(r,0,0,e),this._applyPMREM(r),this._cleanup(r),r}fromEquirectangular(t){return this._fromTexture(t)}fromCubemap(t){return this._fromTexture(t)}compileCubemapShader(){null===this._cubemapShader&&(this._cubemapShader=Kh(),this._compileMaterial(this._cubemapShader))}compileEquirectangularShader(){null===this._equirectShader&&(this._equirectShader=Qh(),this._compileMaterial(this._equirectShader))}dispose(){this._blurMaterial.dispose(),null!==this._cubemapShader&&this._cubemapShader.dispose(),null!==this._equirectShader&&this._equirectShader.dispose();for(let t=0;t<Oh.length;t++)Oh[t].dispose()}_cleanup(t){this._pingPongRenderTarget.dispose(),this._renderer.setRenderTarget(kh),t.scissorTest=!1,Jh(t,0,0,t.width,t.height)}_fromTexture(t){kh=this._renderer.getRenderTarget();const e=this._allocateTargets(t);return this._textureToCubeUV(t,e),this._applyPMREM(e),this._cleanup(e),e}_allocateTargets(t){const e={magFilter:p,minFilter:p,generateMipmaps:!1,type:x,format:1023,encoding:Xh(t)?t.encoding:J,depthBuffer:!1},n=Zh(e);return n.depthBuffer=!t,this._pingPongRenderTarget=Zh(e),n}_compileMaterial(t){const e=new Wn(Oh[0],t);this._renderer.compile(e,Fh)}_sceneToCubeUV(t,e,n,i){const r=new Kn(90,1,e,n),s=[1,-1,1,1,1,1],a=[1,1,1,-1,-1,-1],o=this._renderer,l=o.autoClear,c=o.outputEncoding,h=o.toneMapping;o.getClearColor(Uh),o.toneMapping=0,o.outputEncoding=X,o.autoClear=!1;let u=!1;const d=t.background;if(d){if(d.isColor){Bh.color.copy(d).convertSRGBToLinear(),t.background=null;const e=qh(Bh.color);Bh.opacity=e,u=!0}}else{Bh.color.copy(Uh).convertSRGBToLinear();const t=qh(Bh.color);Bh.opacity=t,u=!0}for(let e=0;e<6;e++){const n=e%3;0==n?(r.up.set(0,s[e],0),r.lookAt(a[e],0,0)):1==n?(r.up.set(0,0,s[e]),r.lookAt(0,a[e],0)):(r.up.set(0,s[e],0),r.lookAt(0,0,a[e])),Jh(i,n*Ch,e>2?Ch:0,Ch,Ch),o.setRenderTarget(i),u&&o.render(zh,r),o.render(t,r)}o.toneMapping=h,o.outputEncoding=c,o.autoClear=l}_textureToCubeUV(t,e){const n=this._renderer;t.isCubeTexture?null==this._cubemapShader&&(this._cubemapShader=Kh()):null==this._equirectShader&&(this._equirectShader=Qh());const i=t.isCubeTexture?this._cubemapShader:this._equirectShader,r=new Wn(Oh[0],i),s=i.uniforms;s.envMap.value=t,t.isCubeTexture||s.texelSize.value.set(1/t.image.width,1/t.image.height),s.inputEncoding.value=Nh[t.encoding],s.outputEncoding.value=Nh[e.texture.encoding],Jh(e,0,0,3*Ch,2*Ch),n.setRenderTarget(e),n.render(r,Fh)}_applyPMREM(t){const e=this._renderer,n=e.autoClear;e.autoClear=!1;for(let e=1;e<Dh;e++){const n=Math.sqrt(Gh[e]*Gh[e]-Gh[e-1]*Gh[e-1]),i=jh[(e-1)%jh.length];this._blur(t,e-1,e,n,i)}e.autoClear=n}_blur(t,e,n,i,r){const s=this._pingPongRenderTarget;this._halfBlur(t,s,e,n,i,"latitudinal",r),this._halfBlur(s,t,n,n,i,"longitudinal",r)}_halfBlur(t,e,n,i,r,s,a){const o=this._renderer,l=this._blurMaterial;"latitudinal"!==s&&"longitudinal"!==s&&console.error("blur direction must be either latitudinal or longitudinal!");const c=new Wn(Oh[i],l),h=l.uniforms,u=Hh[n]-1,d=isFinite(r)?Math.PI/(2*u):2*Math.PI/39,p=r/d,m=isFinite(r)?1+Math.floor(3*p):Ih;m>Ih&&console.warn(`sigmaRadians, ${r}, is too large and will clip, as it requested ${m} samples when the maximum is set to 20`);const f=[];let g=0;for(let t=0;t<Ih;++t){const e=t/p,n=Math.exp(-e*e/2);f.push(n),0==t?g+=n:t<m&&(g+=2*n)}for(let t=0;t<f.length;t++)f[t]=f[t]/g;h.envMap.value=t.texture,h.samples.value=m,h.weights.value=f,h.latitudinal.value="latitudinal"===s,a&&(h.poleAxis.value=a),h.dTheta.value=d,h.mipInt.value=8-n,h.inputEncoding.value=Nh[t.texture.encoding],h.outputEncoding.value=Nh[t.texture.encoding];const v=Hh[i];Jh(e,3*Math.max(0,Ch-2*v),(0===i?0:2*Ch)+2*v*(i>4?i-8+4:0),3*v,2*v),o.setRenderTarget(e),o.render(c,Fh)}},t.ParametricBufferGeometry=wo,t.ParametricGeometry=wo,t.Particle=function(t){return console.warn("THREE.Particle has been renamed to THREE.Sprite."),new Vs(t)},t.ParticleBasicMaterial=function(t){return console.warn("THREE.ParticleBasicMaterial has been renamed to THREE.PointsMaterial."),new _a(t)},t.ParticleSystem=function(t,e){return console.warn("THREE.ParticleSystem has been renamed to THREE.Points."),new Ta(t,e)},t.ParticleSystemMaterial=function(t){return console.warn("THREE.ParticleSystemMaterial has been renamed to THREE.PointsMaterial."),new _a(t)},t.Path=Bl,t.PerspectiveCamera=Kn,t.Plane=Ne,t.PlaneBufferGeometry=ci,t.PlaneGeometry=ci,t.PlaneHelper=class extends fa{constructor(t,e=1,n=16776960){const i=n,r=new En;r.setAttribute("position",new mn([1,-1,1,-1,1,1,-1,-1,1,1,1,1,-1,1,1,-1,-1,1,1,-1,1,1,1,1,0,0,1,0,0,0],3)),r.computeBoundingSphere(),super(r,new ca({color:i,toneMapped:!1})),this.type="PlaneHelper",this.plane=t,this.size=e;const s=new En;s.setAttribute("position",new mn([1,1,1,-1,1,1,-1,-1,1,1,1,1,-1,-1,1,1,-1,1],3)),s.computeBoundingSphere(),this.add(new Wn(s,new en({color:i,opacity:.2,transparent:!0,depthWrite:!1,toneMapped:!1})))}updateMatrixWorld(t){let e=-this.plane.constant;Math.abs(e)<1e-8&&(e=1e-8),this.scale.set(.5*this.size,.5*this.size,e),this.children[0].material.side=e<0?1:0,this.lookAt(this.plane.normal),super.updateMatrixWorld(t)}},t.PointCloud=function(t,e){return console.warn("THREE.PointCloud has been renamed to THREE.Points."),new Ta(t,e)},t.PointCloudMaterial=function(t){return console.warn("THREE.PointCloudMaterial has been renamed to THREE.PointsMaterial."),new _a(t)},t.PointLight=Zl,t.PointLightHelper=class extends Wn{constructor(t,e,n){super(new So(e,4,2),new en({wireframe:!0,fog:!1,toneMapped:!1})),this.light=t,this.light.updateMatrixWorld(),this.color=n,this.type="PointLightHelper",this.matrix=this.light.matrixWorld,this.matrixAutoUpdate=!1,this.update()}dispose(){this.geometry.dispose(),this.material.dispose()}update(){void 0!==this.color?this.material.color.set(this.color):this.material.color.copy(this.light.color)}},t.Points=Ta,t.PointsMaterial=_a,t.PolarGridHelper=class extends ya{constructor(t=10,e=16,n=8,i=64,r=4473924,s=8947848){r=new tn(r),s=new tn(s);const a=[],o=[];for(let n=0;n<=e;n++){const i=n/e*(2*Math.PI),l=Math.sin(i)*t,c=Math.cos(i)*t;a.push(0,0,0),a.push(l,0,c);const h=1&n?r:s;o.push(h.r,h.g,h.b),o.push(h.r,h.g,h.b)}for(let e=0;e<=n;e++){const l=1&e?r:s,c=t-t/n*e;for(let t=0;t<i;t++){let e=t/i*(2*Math.PI),n=Math.sin(e)*c,r=Math.cos(e)*c;a.push(n,0,r),o.push(l.r,l.g,l.b),e=(t+1)/i*(2*Math.PI),n=Math.sin(e)*c,r=Math.cos(e)*c,a.push(n,0,r),o.push(l.r,l.g,l.b)}}const l=new En;l.setAttribute("position",new mn(a,3)),l.setAttribute("color",new mn(o,3));super(l,new ca({vertexColors:!0,toneMapped:!1})),this.type="PolarGridHelper"}},t.PolyhedronBufferGeometry=Na,t.PolyhedronGeometry=Na,t.PositionalAudio=class extends Lc{constructor(t){super(t),this.panner=this.context.createPanner(),this.panner.panningModel="HRTF",this.panner.connect(this.gain)}getOutput(){return this.panner}getRefDistance(){return this.panner.refDistance}setRefDistance(t){return this.panner.refDistance=t,this}getRolloffFactor(){return this.panner.rolloffFactor}setRolloffFactor(t){return this.panner.rolloffFactor=t,this}getDistanceModel(){return this.panner.distanceModel}setDistanceModel(t){return this.panner.distanceModel=t,this}getMaxDistance(){return this.panner.maxDistance}setMaxDistance(t){return this.panner.maxDistance=t,this}setDirectionalCone(t,e,n){return this.panner.coneInnerAngle=t,this.panner.coneOuterAngle=e,this.panner.coneOuterGain=n,this}updateMatrixWorld(t){if(super.updateMatrixWorld(t),!0===this.hasPlaybackControl&&!1===this.isPlaying)return;this.matrixWorld.decompose(Rc,Cc,Pc),Dc.set(0,0,1).applyQuaternion(Cc);const e=this.panner;if(e.positionX){const t=this.context.currentTime+this.listener.timeDelta;e.positionX.linearRampToValueAtTime(Rc.x,t),e.positionY.linearRampToValueAtTime(Rc.y,t),e.positionZ.linearRampToValueAtTime(Rc.z,t),e.orientationX.linearRampToValueAtTime(Dc.x,t),e.orientationY.linearRampToValueAtTime(Dc.y,t),e.orientationZ.linearRampToValueAtTime(Dc.z,t)}else e.setPosition(Rc.x,Rc.y,Rc.z),e.setOrientation(Dc.x,Dc.y,Dc.z)}},t.PropertyBinding=jc,t.PropertyMixer=Nc,t.QuadraticBezierCurve=Cl,t.QuadraticBezierCurve3=Pl,t.Quaternion=At,t.QuaternionKeyframeTrack=$o,t.QuaternionLinearInterpolant=Ko,t.REVISION=e,t.RGBADepthPacking=3201,t.RGBAFormat=E,t.RGBAIntegerFormat=1033,t.RGBA_ASTC_10x10_Format=37819,t.RGBA_ASTC_10x5_Format=37816,t.RGBA_ASTC_10x6_Format=37817,t.RGBA_ASTC_10x8_Format=37818,t.RGBA_ASTC_12x10_Format=37820,t.RGBA_ASTC_12x12_Format=37821,t.RGBA_ASTC_4x4_Format=37808,t.RGBA_ASTC_5x4_Format=37809,t.RGBA_ASTC_5x5_Format=37810,t.RGBA_ASTC_6x5_Format=37811,t.RGBA_ASTC_6x6_Format=37812,t.RGBA_ASTC_8x5_Format=37813,t.RGBA_ASTC_8x6_Format=37814,t.RGBA_ASTC_8x8_Format=37815,t.RGBA_BPTC_Format=36492,t.RGBA_ETC2_EAC_Format=O,t.RGBA_PVRTC_2BPPV1_Format=z,t.RGBA_PVRTC_4BPPV1_Format=B,t.RGBA_S3TC_DXT1_Format=C,t.RGBA_S3TC_DXT3_Format=P,t.RGBA_S3TC_DXT5_Format=D,t.RGBDEncoding=$,t.RGBEEncoding=J,t.RGBEFormat=1023,t.RGBFormat=T,t.RGBIntegerFormat=1032,t.RGBM16Encoding=K,t.RGBM7Encoding=Q,t.RGB_ETC1_Format=36196,t.RGB_ETC2_Format=F,t.RGB_PVRTC_2BPPV1_Format=N,t.RGB_PVRTC_4BPPV1_Format=I,t.RGB_S3TC_DXT1_Format=R,t.RGFormat=1030,t.RGIntegerFormat=1031,t.RawShaderMaterial=Io,t.Ray=re,t.Raycaster=class{constructor(t,e,n=0,i=1/0){this.ray=new re(t,e),this.near=n,this.far=i,this.camera=null,this.layers=new ge,this.params={Mesh:{},Line:{threshold:1},LOD:{},Points:{threshold:1},Sprite:{}}}set(t,e){this.ray.set(t,e)}setFromCamera(t,e){e&&e.isPerspectiveCamera?(this.ray.origin.setFromMatrixPosition(e.matrixWorld),this.ray.direction.set(t.x,t.y,.5).unproject(e).sub(this.ray.origin).normalize(),this.camera=e):e&&e.isOrthographicCamera?(this.ray.origin.set(t.x,t.y,(e.near+e.far)/(e.near-e.far)).unproject(e),this.ray.direction.set(0,0,-1).transformDirection(e.matrixWorld),this.camera=e):console.error("THREE.Raycaster: Unsupported camera type: "+e.type)}intersectObject(t,e=!1,n=[]){return $c(t,this,n,e),n.sort(Kc),n}intersectObjects(t,e=!1,n=[]){for(let i=0,r=t.length;i<r;i++)$c(t[i],this,n,e);return n.sort(Kc),n}},t.RectAreaLight=tc,t.RedFormat=1028,t.RedIntegerFormat=1029,t.ReinhardToneMapping=2,t.RepeatWrapping=h,t.ReplaceStencilOp=7681,t.ReverseSubtractEquation=102,t.RingBufferGeometry=bo,t.RingGeometry=bo,t.SRGB8_ALPHA8_ASTC_10x10_Format=37851,t.SRGB8_ALPHA8_ASTC_10x5_Format=37848,t.SRGB8_ALPHA8_ASTC_10x6_Format=37849,t.SRGB8_ALPHA8_ASTC_10x8_Format=37850,t.SRGB8_ALPHA8_ASTC_12x10_Format=37852,t.SRGB8_ALPHA8_ASTC_12x12_Format=37853,t.SRGB8_ALPHA8_ASTC_4x4_Format=37840,t.SRGB8_ALPHA8_ASTC_5x4_Format=37841,t.SRGB8_ALPHA8_ASTC_5x5_Format=37842,t.SRGB8_ALPHA8_ASTC_6x5_Format=37843,t.SRGB8_ALPHA8_ASTC_6x6_Format=37844,t.SRGB8_ALPHA8_ASTC_8x5_Format=37845,t.SRGB8_ALPHA8_ASTC_8x6_Format=37846,t.SRGB8_ALPHA8_ASTC_8x8_Format=37847,t.Scene=Ts,t.SceneUtils=eu,t.ShaderChunk=hi,t.ShaderLib=di,t.ShaderMaterial=Jn,t.ShadowMaterial=Do,t.Shape=zl,t.ShapeBufferGeometry=Mo,t.ShapeGeometry=Mo,t.ShapePath=dc,t.ShapeUtils=po,t.ShortType=1011,t.Skeleton=ia,t.SkeletonHelper=hh,t.SkinnedMesh=$s,t.SmoothShading=2,t.Sphere=Jt,t.SphereBufferGeometry=So,t.SphereGeometry=So,t.Spherical=class{constructor(t=1,e=0,n=0){return this.radius=t,this.phi=e,this.theta=n,this}set(t,e,n){return this.radius=t,this.phi=e,this.theta=n,this}copy(t){return this.radius=t.radius,this.phi=t.phi,this.theta=t.theta,this}makeSafe(){const t=1e-6;return this.phi=Math.max(t,Math.min(Math.PI-t,this.phi)),this}setFromVector3(t){return this.setFromCartesianCoords(t.x,t.y,t.z)}setFromCartesianCoords(t,e,n){return this.radius=Math.sqrt(t*t+e*e+n*n),0===this.radius?(this.theta=0,this.phi=0):(this.theta=Math.atan2(t,n),this.phi=Math.acos(ht(e/this.radius,-1,1))),this}clone(){return(new this.constructor).copy(this)}},t.SphericalHarmonics3=ec,t.SplineCurve=Dl,t.SpotLight=Wl,t.SpotLightHelper=class extends Ce{constructor(t,e){super(),this.light=t,this.light.updateMatrixWorld(),this.matrix=t.matrixWorld,this.matrixAutoUpdate=!1,this.color=e;const n=new En,i=[0,0,0,0,0,1,0,0,0,1,0,1,0,0,0,-1,0,1,0,0,0,0,1,1,0,0,0,0,-1,1];for(let t=0,e=1,n=32;t<n;t++,e++){const r=t/n*Math.PI*2,s=e/n*Math.PI*2;i.push(Math.cos(r),Math.sin(r),1,Math.cos(s),Math.sin(s),1)}n.setAttribute("position",new mn(i,3));const r=new ca({fog:!1,toneMapped:!1});this.cone=new ya(n,r),this.add(this.cone),this.update()}dispose(){this.cone.geometry.dispose(),this.cone.material.dispose()}update(){this.light.updateMatrixWorld();const t=this.light.distance?this.light.distance:1e3,e=t*Math.tan(this.light.angle);this.cone.scale.set(e,e,t),ah.setFromMatrixPosition(this.light.target.matrixWorld),this.cone.lookAt(ah),void 0!==this.color?this.cone.material.color.set(this.color):this.cone.material.color.copy(this.light.color)}},t.Sprite=Vs,t.SpriteMaterial=Rs,t.SrcAlphaFactor=204,t.SrcAlphaSaturateFactor=210,t.SrcColorFactor=202,t.StaticCopyUsage=35046,t.StaticDrawUsage=et,t.StaticReadUsage=35045,t.StereoCamera=class{constructor(){this.type="StereoCamera",this.aspect=1,this.eyeSep=.064,this.cameraL=new Kn,this.cameraL.layers.enable(1),this.cameraL.matrixAutoUpdate=!1,this.cameraR=new Kn,this.cameraR.layers.enable(2),this.cameraR.matrixAutoUpdate=!1,this._cache={focus:null,fov:null,aspect:null,near:null,far:null,zoom:null,eyeSep:null}}update(t){const e=this._cache;if(e.focus!==t.focus||e.fov!==t.fov||e.aspect!==t.aspect*this.aspect||e.near!==t.near||e.far!==t.far||e.zoom!==t.zoom||e.eyeSep!==this.eyeSep){e.focus=t.focus,e.fov=t.fov,e.aspect=t.aspect*this.aspect,e.near=t.near,e.far=t.far,e.zoom=t.zoom,e.eyeSep=this.eyeSep;const n=t.projectionMatrix.clone(),i=e.eyeSep/2,r=i*e.near/e.focus,s=e.near*Math.tan(ot*e.fov*.5)/e.zoom;let a,o;wc.elements[12]=-i,_c.elements[12]=i,a=-s*e.aspect+r,o=s*e.aspect+r,n.elements[0]=2*e.near/(o-a),n.elements[8]=(o+a)/(o-a),this.cameraL.projectionMatrix.copy(n),a=-s*e.aspect-r,o=s*e.aspect-r,n.elements[0]=2*e.near/(o-a),n.elements[8]=(o+a)/(o-a),this.cameraR.projectionMatrix.copy(n)}this.cameraL.matrixWorld.copy(t.matrixWorld).multiply(wc),this.cameraR.matrixWorld.copy(t.matrixWorld).multiply(_c)}},t.StreamCopyUsage=35042,t.StreamDrawUsage=35040,t.StreamReadUsage=35041,t.StringKeyframeTrack=tl,t.SubtractEquation=101,t.SubtractiveBlending=3,t.TOUCH={ROTATE:0,PAN:1,DOLLY_PAN:2,DOLLY_ROTATE:3},t.TangentSpaceNormalMap=0,t.TetrahedronBufferGeometry=To,t.TetrahedronGeometry=To,t.TextBufferGeometry=Eo,t.TextGeometry=Eo,t.Texture=bt,t.TextureLoader=pl,t.TorusBufferGeometry=Ao,t.TorusGeometry=Ao,t.TorusKnotBufferGeometry=Lo,t.TorusKnotGeometry=Lo,t.Triangle=je,t.TriangleFanDrawMode=2,t.TriangleStripDrawMode=1,t.TrianglesDrawMode=0,t.TubeBufferGeometry=Ro,t.TubeGeometry=Ro,t.UVMapping=i,t.Uint16Attribute=function(t,e){return console.warn("THREE.Uint16Attribute has been removed. Use new THREE.Uint16BufferAttribute() instead."),new hn(t,e)},t.Uint16BufferAttribute=hn,t.Uint32Attribute=function(t,e){return console.warn("THREE.Uint32Attribute has been removed. Use new THREE.Uint32BufferAttribute() instead."),new dn(t,e)},t.Uint32BufferAttribute=dn,t.Uint8Attribute=function(t,e){return console.warn("THREE.Uint8Attribute has been removed. Use new THREE.Uint8BufferAttribute() instead."),new on(t,e)},t.Uint8BufferAttribute=on,t.Uint8ClampedAttribute=function(t,e){return console.warn("THREE.Uint8ClampedAttribute has been removed. Use new THREE.Uint8ClampedBufferAttribute() instead."),new ln(t,e)},t.Uint8ClampedBufferAttribute=ln,t.Uniform=Zc,t.UniformsLib=ui,t.UniformsUtils=Zn,t.UnsignedByteType=x,t.UnsignedInt248Type=S,t.UnsignedIntType=w,t.UnsignedShort4444Type=1017,t.UnsignedShort5551Type=1018,t.UnsignedShort565Type=1019,t.UnsignedShortType=_,t.VSMShadowMap=3,t.Vector2=vt,t.Vector3=Lt,t.Vector4=St,t.VectorKeyframeTrack=el,t.Vertex=function(t,e,n){return console.warn("THREE.Vertex has been removed. Use THREE.Vector3 instead."),new Lt(t,e,n)},t.VertexColors=2,t.VideoTexture=Aa,t.WebGL1Renderer=bs,t.WebGLCubeRenderTarget=ni,t.WebGLMultisampleRenderTarget=Et,t.WebGLRenderTarget=Tt,t.WebGLRenderTargetCube=function(t,e,n){return console.warn("THREE.WebGLRenderTargetCube( width, height, options ) is now WebGLCubeRenderTarget( size, options )."),new ni(t,n)},t.WebGLRenderer=ws,t.WebGLUtils=ms,t.WireframeGeometry=Co,t.WireframeHelper=function(t,e){return console.warn("THREE.WireframeHelper has been removed. Use THREE.WireframeGeometry instead."),new ya(new Co(t.geometry),new ca({color:void 0!==e?e:16777215}))},t.WrapAroundEnding=W,t.XHRLoader=function(t){return console.warn("THREE.XHRLoader has been renamed to THREE.FileLoader."),new cl(t)},t.ZeroCurvatureEnding=k,t.ZeroFactor=200,t.ZeroSlopeEnding=V,t.ZeroStencilOp=0,t.sRGBEncoding=Y,Object.defineProperty(t,"__esModule",{value:!0})}));
+---
+app bytes 35288
+APP_SYNTAX_OK
+> build · thinkingmachines/inkling-2-small
+Done. The final `index.html` in `/home/aiman/Desktop/horse-eval/runs/inkling-2-small/` is a complete, self-contained 3D horse scene (three.js r128 + OrbitControls are inlined — zero network requests at runtime, verified with a headless-Chrome screenshot). I built it entirely from procedural geometry/textures (I did not look at or reuse any other horse assets in the environment).
+
+**What's in the scene**
+- **The horse** — a thoroughbred-style build: smooth elliptical torso tube with Catmull-Rom-interpolated girth profile (withers high, croup sloping correctly), arched laterally-flattened neck, tapered face with parallel-transport frames (no twisting), large lateral eyes with brow ledges, ears with inner-ear detail, forelock, white face blaze, draped mane ribbon, docked flowing tail, articulated legs (forearm/knee/cannon/fetlock/pastern/hoof + thigh/stifle/gaskin/hock/fetlock) with dark points and white socks, coronet bands.
+- **Coats** — Bay / Black / Chestnut presets, switchable live from the UI.
+- **Markings** — dappled-coat canvas texture (seamless-tiled), muzzle and points coloring.
+- **Environment** — gradient sky, fog, sun with 2048px PCF soft shadows, pasture ground with procedural grass texture, dirt patch, wood fence, low-poly trees, rocks, drifting cloud sprites.
+- **Life** — idle animations: breathing (torso scale), slow head nod/sway, layered tail sway with periodic swish, occasional single-ear twitch.
+- **UI** — coat picker, turntable toggle, orbit/zoom/pan hints; graceful error overlay if WebGL fails.
+
+**Honest caveats**
+- It is stylized-realistic, not a photoreal horse — parametric tubes + primitives, no scanned anatomy or groom simulation.
+- "Self-contained" refers to assets: it makes no runtime network requests (all geometry, textures, and libraries are inline).
+- I verified via headless-Chrome screenshots at several angles and fixed the real issues those surfaced (twisting tube frames, misplaced blaze, double-scaled forelock, rock-in-silhouette, clipped forearm caps, non-seamless texture tile). Remaining roughness: the coat reads a bit smooth at silhouette edges and the mane is a single ribbon rather than individual strands.

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>3D Horse – three.js</title>
+<style>
+  * { margin: 0; padding: 0; }
+  body { overflow: hidden; background: #000; }
+  canvas { display: block; }
+  #info {
+    position: fixed; bottom: 20px; left: 0; right: 0;
+    text-align: center;
+    font: 14px/1.4 system-ui, sans-serif;
+    color: rgba(255,255,255,0.7);
+    pointer-events: none;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+  }
+</style>
+</head>
+<body>
+<div id="info">Drag to orbit · Scroll to zoom</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ─── Setup ───────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setClearColor(new THREE.Color(0x87CEEB));
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+
+const camera = new THREE.PerspectiveCamera(
+  30,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  100
+);
+camera.position.set(7, 3.5, 8);
+camera.lookAt(1.6, 0.9, 0);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(1.6, 0.9, 0);
+controls.update();
+
+// ─── Lights ──────────────────────────────────────────────────────
+const ambient = new THREE.AmbientLight(0x8899BB, 0.45);
+scene.add(ambient);
+
+const sun = new THREE.DirectionalLight(0xFFF5E0, 1.2);
+sun.position.set(5, 10, 6);
+sun.target.position.set(1.6, 0.9, 0);
+sun.shadow.enabled = true;
+sun.shadow.mapSize = 1024;
+scene.add(sun);
+scene.add(sun.target);
+
+const fill = new THREE.DirectionalLight(0xCCDDFF, 0.3);
+fill.position.set(-3, 2, -5);
+fill.target.position.set(1.6, 0.9, 0);
+scene.add(fill);
+scene.add(fill.target);
+
+// ─── Materials ───────────────────────────────────────────────────
+const furMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x6B3A2A),
+  roughness: 0.85,
+  metalness: 0.0,
+});
+
+const furDarkMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x4A2518),
+  roughness: 0.9,
+  metalness: 0.0,
+});
+
+const furLightMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x8B5E3C),
+  roughness: 0.8,
+  metalness: 0.0,
+});
+
+const hoofMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x2A2A2A),
+  roughness: 0.95,
+  metalness: 0.0,
+});
+
+const eyeMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x1A1008),
+  roughness: 0.3,
+  metalness: 0.7,
+});
+
+const eyeWhiteMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0xF5F0E8),
+  roughness: 0.6,
+  metalness: 0.0,
+});
+
+const maneMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x2A1808),
+  roughness: 0.9,
+  metalness: 0.0,
+});
+
+const nostrilMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x3A2A1A),
+  roughness: 0.9,
+  metalness: 0.0,
+});
+
+const mouthMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x4A3020),
+  roughness: 0.9,
+  metalness: 0.0,
+});
+
+const grassMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x6B8E4D),
+  roughness: 0.95,
+  metalness: 0.0,
+});
+
+const bladeMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x5A7A3A),
+  roughness: 0.95,
+  metalness: 0.0,
+});
+
+// ─── Math helpers ────────────────────────────────────────────────
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function catmullRom(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+
+function evalSpline(pts, t) {
+  const n = pts.length;
+  if (n <= 1) return { x: pts[0].x, y: pts[0].y };
+  if (n === 2) return { x: lerp(pts[0].x, pts[1].x, t), y: lerp(pts[0].y, pts[1].y, t) };
+  const segs = n - 1;
+  const seg = Math.min(Math.floor(t * segs), segs - 1);
+  const local = (t * segs) - seg;
+  const i0 = Math.max(0, seg - 1);
+  const i1 = seg;
+  const i2 = Math.min(seg + 1, n - 1);
+  const i3 = Math.min(seg + 2, n - 1);
+  return {
+    x: catmullRom(pts[i0].x, pts[i1].x, pts[i2].x, pts[i3].x, local),
+    y: catmullRom(pts[i0].y, pts[i1].y, pts[i2].y, pts[i3].y, local),
+  };
+}
+
+// ─── BufferGeometry builders ─────────────────────────────────────
+// Lofted body from spine: points have {x, y, w (half-width), h (half-height)}
+function buildLoftGeometry(spineDef, aRes, rRes) {
+  aRes = aRes || 40;
+  rRes = rRes || 20;
+  const verts = [], norms = [];
+
+  const slices = [];
+  for (let i = 0; i < aRes; i++) slices.push(evalSpline(spineDef, i / (aRes - 1)));
+
+  for (let i = 0; i < aRes; i++) {
+    const s = slices[i];
+    for (let j = 0; j < rRes; j++) {
+      const angle = (j / rRes) * Math.PI * 2;
+      const c = Math.cos(angle), sa = Math.sin(angle);
+      verts.push(s.x, s.y + s.h * sa, s.w * c);
+      const ny = sa / Math.max(s.h, 0.01);
+      const nz = c / Math.max(s.w, 0.01);
+      const len = Math.sqrt(ny * ny + nz * nz);
+      norms.push(0, ny / len, nz / len);
+    }
+  }
+
+  const idx = [];
+  for (let i = 0; i < aRes - 1; i++) {
+    for (let j = 0; j < rRes; j++) {
+      const a = i * rRes + j;
+      const b = i * rRes + (j + 1) % rRes;
+      const c2 = (i + 1) * rRes + j;
+      const d = (i + 1) * rRes + (j + 1) % rRes;
+      idx.push(a, b, c2, b, d, c2);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(verts), 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(norms), 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
+// Tapered tube along a curve
+function buildTubeGeometry(points, topR, botR, aRes, rRes) {
+  aRes = aRes || 20;
+  rRes = rRes || 12;
+  const verts = [], norms = [];
+
+  for (let i = 0; i < aRes; i++) {
+    const t = i / (aRes - 1);
+    const p = evalSpline(points, t);
+    const rad = lerp(botR, topR, t);
+    for (let j = 0; j < rRes; j++) {
+      const angle = (j / rRes) * Math.PI * 2;
+      const c = Math.cos(angle), sa = Math.sin(angle);
+      verts.push(p.x, p.y + rad * sa, rad * c);
+      const len = Math.sqrt(sa * sa + c * c);
+      norms.push(0, sa / len, c / len);
+    }
+  }
+
+  const idx = [];
+  for (let i = 0; i < aRes - 1; i++) {
+    for (let j = 0; j < rRes; j++) {
+      const a = i * rRes + j;
+      const b = i * rRes + (j + 1) % rRes;
+      const c2 = (i + 1) * rRes + j;
+      const d = (i + 1) * rRes + (j + 1) % rRes;
+      idx.push(a, b, c2, b, d, c2);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(verts), 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(norms), 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
+// ─── Build horse ─────────────────────────────────────────────────
+const horse = new THREE.Group();
+
+// Body
+const bodySpine = [
+  { x: 0.0,  y: 0.55, w: 0.16, h: 0.22 },
+  { x: 0.25, y: 0.60, w: 0.28, h: 0.32 },
+  { x: 0.65, y: 0.68, w: 0.38, h: 0.42 },
+  { x: 1.10, y: 0.78, w: 0.44, h: 0.48 },
+  { x: 1.55, y: 0.82, w: 0.46, h: 0.46 },
+  { x: 2.00, y: 0.80, w: 0.44, h: 0.42 },
+  { x: 2.45, y: 0.74, w: 0.38, h: 0.36 },
+  { x: 2.90, y: 0.62, w: 0.28, h: 0.28 },
+  { x: 3.20, y: 0.45, w: 0.16, h: 0.18 },
+];
+const bodyMesh = new THREE.Mesh(buildLoftGeometry(bodySpine, 48, 24), furMat);
+bodyMesh.castShadow = true;
+horse.add(bodyMesh);
+
+// Neck
+const neckPts = [
+  { x: 0.10, y: 0.60 },
+  { x: 0.00, y: 0.78 },
+  { x: -0.15, y: 0.98 },
+  { x: -0.35, y: 1.12 },
+  { x: -0.60, y: 1.22 },
+  { x: -0.80, y: 1.26 },
+];
+const neckMesh = new THREE.Mesh(buildTubeGeometry(neckPts, 0.18, 0.28, 24, 16), furMat);
+neckMesh.castShadow = true;
+horse.add(neckMesh);
+
+// Head
+const headSpine = [
+  { x: -1.38, y: 1.06, w: 0.06, h: 0.05 },
+  { x: -1.28, y: 1.10, w: 0.09, h: 0.08 },
+  { x: -1.16, y: 1.18, w: 0.13, h: 0.12 },
+  { x: -1.02, y: 1.26, w: 0.17, h: 0.16 },
+  { x: -0.88, y: 1.31, w: 0.19, h: 0.18 },
+  { x: -0.78, y: 1.33, w: 0.17, h: 0.16 },
+];
+const headMesh = new THREE.Mesh(buildLoftGeometry(headSpine, 28, 18), furLightMat);
+headMesh.castShadow = true;
+horse.add(headMesh);
+
+// Ears
+function addEar(x, y, z, tilt) {
+  const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.001, 0.025, 0.14, 8, 2), furMat);
+  ear.position.set(x, y, z);
+  ear.rotation.x = -0.35;
+  ear.rotation.z = tilt;
+  horse.add(ear);
+}
+addEar(-0.82, 1.44, 0.14, -0.3);
+addEar(-0.82, 1.44, -0.14, 0.3);
+
+// Eyes
+function addEye(x, y, z) {
+  const g = new THREE.Group();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), eyeMat);
+  ball.position.set(x, y, z);
+  g.add(ball);
+  const hl = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), eyeWhiteMat);
+  hl.position.set(x + 0.018, y + 0.01, z + 0.03);
+  g.add(hl);
+  horse.add(g);
+}
+addEye(-0.94, 1.33, 0.16);
+addEye(-0.94, 1.33, -0.16);
+
+// Nostrils
+const ns1 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), nostrilMat);
+ns1.position.set(-1.36, 1.04, 0.035);
+horse.add(ns1);
+const ns2 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), nostrilMat);
+ns2.position.set(-1.36, 1.04, -0.035);
+horse.add(ns2);
+
+// Mouth
+const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.06, 4, 1), mouthMat);
+mouth.position.set(-1.31, 1.00, 0);
+horse.add(mouth);
+
+// Forelock
+for (let i = 0; i < 20; i++) {
+  const len = 0.05 + Math.random() * 0.12;
+  const r = 0.004 + Math.random() * 0.005;
+  const strand = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.4, len, 4, 1), maneMat);
+  strand.position.set(
+    -0.80 + Math.random() * 0.10,
+    1.38 + Math.random() * 0.06,
+    (Math.random() - 0.5) * 0.08
+  );
+  strand.rotation.x = (Math.random() - 0.5) * 0.4;
+  strand.rotation.z = (Math.random() - 0.5) * 0.4;
+  horse.add(strand);
+}
+
+// Mane
+for (let i = 0; i < 60; i++) {
+  const t = i / 60;
+  const len = 0.15 + (1 - t) * 0.22 + Math.random() * 0.06;
+  const r = 0.003 + Math.random() * 0.004;
+  const strand = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.3, len, 4, 1), maneMat);
+  strand.position.set(
+    lerp(-0.78, 0.75, 1 - t),
+    lerp(1.33, 0.90, 1 - t) + 0.02,
+    (Math.random() - 0.5) * 0.12
+  );
+  strand.rotation.x = -0.3 + (1 - t) * 0.35 + (Math.random() - 0.5) * 0.15;
+  strand.rotation.z = (Math.random() - 0.5) * 0.2;
+  horse.add(strand);
+}
+
+// Tail
+for (let i = 0; i < 45; i++) {
+  const len = 0.30 + Math.random() * 0.25;
+  const r = 0.003 + Math.random() * 0.004;
+  const strand = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.2, len, 4, 1), maneMat);
+  strand.position.set(
+    3.1 + Math.random() * 0.10,
+    0.35 + (Math.random() - 0.5) * 0.12,
+    (Math.random() - 0.5) * 0.15
+  );
+  strand.rotation.x = 0.5 + (Math.random() - 0.5) * 0.3;
+  strand.rotation.z = (Math.random() - 0.5) * 0.4;
+  horse.add(strand);
+}
+
+// Legs
+function makeLeg(sx, sy, sz, kz, fz, hz) {
+  const g = new THREE.Group();
+  const upPts = [
+    { x: sx, y: sy },
+    { x: sx + 0.02, y: sy - 0.06 },
+    { x: sx + 0.04, y: sy - 0.15 },
+    { x: sx + 0.05, y: sy - 0.25 },
+    { x: sx + 0.04, y: sy - 0.35 },
+    { x: sx + 0.02, y: sy - 0.42 },
+  ];
+  const upper = new THREE.Mesh(buildTubeGeometry(upPts, 0.09, 0.07, 12, 10), furDarkMat);
+  upper.position.z = sz;
+  upper.castShadow = true;
+  g.add(upper);
+
+  const loPts = [
+    { x: sx + 0.02, y: sy - 0.42 },
+    { x: sx + 0.01, y: sy - 0.50 },
+    { x: sx, y: sy - 0.58 },
+    { x: sx - 0.01, y: sy - 0.64 },
+    { x: sx - 0.02, y: sy - 0.68 },
+  ];
+  const lower = new THREE.Mesh(buildTubeGeometry(loPts, 0.06, 0.05, 12, 10), furDarkMat);
+  lower.position.z = kz;
+  lower.castShadow = true;
+  g.add(lower);
+
+  const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.045, 8, 2), hoofMat);
+  hoof.position.set(sx - 0.02, sy - 0.69, fz);
+  g.add(hoof);
+  return g;
+}
+horse.add(makeLeg(0.28, 0.48, 0.28, 0.24, 0.16, 0.12));
+horse.add(makeLeg(0.28, 0.48, -0.28, -0.24, -0.16, -0.12));
+horse.add(makeLeg(2.45, 0.52, 0.30, 0.26, 0.18, 0.14));
+horse.add(makeLeg(2.45, 0.52, -0.30, -0.26, -0.18, -0.14));
+
+// ─── Ground ──────────────────────────────────────────────────────
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), grassMat);
+ground.position.set(1.6, -0.03, 0);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+
+// ─── Grass tufts ─────────────────────────────────────────────────
+const grassGroup = new THREE.Group();
+for (let i = 0; i < 180; i++) {
+  const x = (Math.random() - 0.5) * 12 + 1.6;
+  const z = (Math.random() - 0.5) * 12;
+  if (Math.abs(x - 1.6) < 3.5 && Math.abs(z) < 1.2) continue;
+  const h = 0.03 + Math.random() * 0.08;
+  const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.001, h, 3, 1), bladeMat);
+  blade.position.set(x, -0.01 + h / 2, z);
+  blade.rotation.x = (Math.random() - 0.5) * 0.2;
+  blade.rotation.z = (Math.random() - 0.5) * 0.2;
+  grassGroup.add(blade);
+}
+
+// ─── Assemble scene ──────────────────────────────────────────────
+scene.add(ground);
+scene.add(horse);
+scene.add(grassGroup);
+
+// ─── Resize ──────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ─── Animation ───────────────────────────────────────────────────
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+console.log('3D Horse ready — drag to orbit');
+</script>
+</body>
+</html>

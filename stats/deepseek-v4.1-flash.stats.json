@@ -1,117 +1,18 @@
 {
-  "range": {
-    "from": 1796258756345,
-    "to": 1796261763763
+  "model": {
+    "id": "deepseek/deepseek-v4.1-flash",
+    "providerID": "openrouter",
+    "variant": "max"
   },
-  "sessions": 4,
-  "subagents": 0,
-  "prompts": 4,
-  "steps": 103,
+  "steps": 52,
   "tokens": {
-    "input": 228082,
-    "output": 64379,
-    "reasoning": 172026,
+    "input": 26052,
+    "output": 33088,
+    "reasoning": 129618,
     "cache": {
-      "read": 9310590,
+      "read": 7667328,
       "write": 0
     }
   },
-  "cost": 0.330595532,
-  "tools": {
-    "mode": "detail",
-    "totals": {
-      "calls": 111,
-      "succeeded": 111,
-      "failed": 0,
-      "unfinished": 0
-    },
-    "usage": [
-      {
-        "name": "edit",
-        "calls": 42,
-        "succeeded": 42,
-        "failed": 0,
-        "unfinished": 0,
-        "durationP50": 15
-      },
-      {
-        "name": "shell",
-        "calls": 34,
-        "succeeded": 34,
-        "failed": 0,
-        "unfinished": 0,
-        "durationP50": 4356.5
-      },
-      {
-        "name": "read",
-        "calls": 31,
-        "succeeded": 31,
-        "failed": 0,
-        "unfinished": 0,
-        "durationP50": 140
-      },
-      {
-        "name": "write",
-        "calls": 3,
-        "succeeded": 3,
-        "failed": 0,
-        "unfinished": 0,
-        "durationP50": 10
-      },
-      {
-        "name": "grep",
-        "calls": 1,
-        "succeeded": 1,
-        "failed": 0,
-        "unfinished": 0,
-        "durationP50": 335
-      }
-    ]
-  },
-  "activeDays": 1,
-  "streak": 1,
-  "activity": [
-    {
-      "date": "2026-12-02",
-      "steps": 103
-    }
-  ],
-  "models": [
-    {
-      "model": {
-        "id": "deepseek/deepseek-v4.1-flash",
-        "providerID": "openrouter",
-        "variant": "max"
-      },
-      "steps": 52,
-      "tokens": {
-        "input": 26052,
-        "output": 33088,
-        "reasoning": 129618,
-        "cache": {
-          "read": 7667328,
-          "write": 0
-        }
-      },
-      "cost": 0.24906676799999997
-    },
-    {
-      "model": {
-        "id": "deepseek/deepseek-v4.1-flash",
-        "providerID": "openrouter",
-        "variant": "default"
-      },
-      "steps": 51,
-      "tokens": {
-        "input": 202030,
-        "output": 31291,
-        "reasoning": 42408,
-        "cache": {
-          "read": 1643262,
-          "write": 0
-        }
-      },
-      "cost": 0.08152876399999999
-    }
-  ]
+  "cost": 0.24906676799999997
 }

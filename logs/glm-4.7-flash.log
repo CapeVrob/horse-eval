@@ -1,0 +1,36 @@
+[0m
+> build · z-ai/glm-4.7-flash
+I'll create a realistic 3D horse using Three.js with a complete HTML file. Let me build this for you.
+[0m← [0mWrite index.html
+Created file successfully: index.html
+> build · z-ai/glm-4.7-flash
+Perfect! I've created a realistic 3D horse using Three.js. The HTML file includes:
+
+**Key Features:**
+- 🦄 **Procedural 3D horse model** built from geometric primitives including:
+  - Body, neck, and head with realistic proportions
+  - Detailed face with eyes, ears, nose, and snout
+  - Mane and tail with strands
+  - Four legs with hooves
+  
+- 🎨 **Realistic materials**:
+  - Horse body with tan/brown coloring
+  - Darker markings on face and nose
+  - White highlights on forehead and eyes
+  - Dark hoof material
+
+- 💡 **Lighting setup**:
+  - Ambient light with fill
+  - Directional main light with shadows
+  - Soft shadows for depth
+
+- 🎮 **Interactive features**:
+  - Orbit controls (drag to rotate, scroll to zoom)
+  - Walk animation when you click/touch and hold
+  - Smooth damping on controls
+
+- 🌿 **Environment**:
+  - Green ground plane
+  - Gradient sky background
+
+Open the `index.html` file in a browser to see your realistic 3D horse!

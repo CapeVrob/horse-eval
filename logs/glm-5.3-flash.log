@@ -1,0 +1,429 @@
+[0m
+> build · z-ai/glm-5.3-flash
+I'll build this in three steps: download three.js to embed inline (so the file truly works offline as a single self-contained HTML), write the procedural horse + scene code, then splice and verify.
+[0m$ [0mmkdir -p /tmp/opencode && curl -fsSL -o /tmp/opencode/three.min.js https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js && ls -la /tmp/opencode/three.min.js && grep -o 'REVISION="[0-9]*"' /tmp/opencode/three.min.js | head -1; grep -c "</script" /tmp/opencode/three.min.js || echo "NO_SCRIPT_TAG_FOUND"
+-rw-rw-r-- 1 aiman aiman 603445 Dec  2 21:13 /tmp/opencode/three.min.js
+0
+NO_SCRIPT_TAG_FOUND
+> build · z-ai/glm-5.3-flash
+The library downloaded (603 KB) and contains no `</script` sequence, so it's safe to embed. Let me verify its revision and integrity:
+[0m$ [0mhead -c 400 /tmp/opencode/three.min.js; echo; echo "---"; tail -c 200 /tmp/opencode/three.min.js; echo; grep -o 'REVISION="[^"]*"' /tmp/opencode/three.min.js | head -2; grep -o '"128"' /tmp/opencode/three.min.js | head -1
+/**
+ * @license
+ * Copyright 2010-2021 Three.js Authors
+ * SPDX-License-Identifier: MIT
+ */
+!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t="undefined"!=typeof globalThis?globalThis:t||self).THREE={})}(this,(function(t){"use strict";const e="128",n=100,i=300,r=301,s=302,a=303,o=304,l=306,c=307,h=1e3,u=1
+---
+has been renamed to THREE.FileLoader."),new cl(t)},t.ZeroCurvatureEnding=k,t.ZeroFactor=200,t.ZeroSlopeEnding=V,t.ZeroStencilOp=0,t.sRGBEncoding=Y,Object.defineProperty(t,"__esModule",{value:!0})}));
+
+"128"
+> build · z-ai/glm-5.3-flash
+three.js r128 (UMD, exposes global `THREE`) is complete. Now I'll write the full HTML with the procedural horse, and a placeholder line where the library gets embedded:
+[0m← [0mWrite index.html
+Created file successfully: index.html
+> build · z-ai/glm-5.3-flash
+Now I'll embed the three.js source at the placeholder and verify the result:
+[0m$ [0mpython3 - <<'PY'
+path = '/home/aiman/Desktop/horse-eval/runs/glm-5.3-flash/index.html'
+lib_path = '/tmp/opencode/three.min.js'
+
+html = open(path, encoding='utf-8').read()
+lib = open(lib_path, encoding='utf-8').read()
+
+marker = '//__THREE_LIBRARY_EMBED__'
+assert html.count(marker) == 1, 'marker count: %d' % html.count(marker)
+assert '</script' not in lib.lower(), 'library contains a script terminator'
+
+html = html.replace(marker, lib)
+open(path, 'w', encoding='utf-8').write(html)
+print('spliced OK, final bytes:', len(html.encode("utf-8")))
+PY
+ls -la /home/aiman/Desktop/horse-eval/runs/glm-5.3-flash/index.html
+spliced OK, final bytes: 632442
+-rw-rw-r-- 1 aiman aiman 632442 Dec  2 21:13 /home/aiman/Desktop/horse-eval/runs/glm-5.3-flash/index.html
+> build · z-ai/glm-5.3-flash
+Spliced successfully. Now let me syntax-check both scripts with node (if available) and confirm the file structure:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/glm-5.3-flash
+grep -c "__THREE_LIBRARY_EMBED__" index.html || echo "marker gone: OK"
+grep -c "</script>" index.html
+which node || echo "NO_NODE"
+0
+marker gone: OK
+2
+node not found
+NO_NODE
+> build · z-ai/glm-5.3-flash
+Node isn't available — let me check for any other JS runtime to validate syntax:
+[0m$ [0mfor cmd in deno bun qjs nodejs d8 js spidermonkey quickjs; do which $cmd 2>/dev/null; done; echo "---"; ls /usr/bin | grep -i -E "node|deno|bun|spider|quick|d8" || echo "none"
+deno not found
+bun not found
+qjs not found
+nodejs not found
+d8 not found
+js not found
+spidermonkey not found
+quickjs not found
+---
+bunzip2
+gtk4-rendernode-tool
+hp-plugin-ubuntu
+ubuntu-advantage
+ubuntu-bug
+ubuntu-distro-info
+ubuntu-drivers
+ubuntu-insights
+ubuntu-report
+ubuntu-security-status
+> build · z-ai/glm-5.3-flash
+No JS runtime is installed. A syntax check is worth doing properly, so I'll grab a portable Node binary into /tmp:
+[0m$ [0muname -m && curl -fsSL -o /tmp/opencode/node.tar.xz https://nodejs.org/dist/v20.18.1/node-v20.18.1-linux-x64.tar.xz && tar -xJf /tmp/opencode/node.tar.xz -C /tmp/opencode && /tmp/opencode/node-v20.18.1-linux-x64/bin/node --version
+x86_64
+v20.18.1
+> build · z-ai/glm-5.3-flash
+Node v20 is working. Now extract both script blocks from the final HTML and syntax-check them:
+[0m$ [0mpython3 - <<'PY'
+import re
+html = open('/home/aiman/Desktop/horse-eval/runs/glm-5.3-flash/index.html', encoding='utf-8').read()
+scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+print('script blocks found:', len(scripts))
+for i, s in enumerate(scripts):
+    open('/tmp/opencode/script_%d.js' % i, 'w', encoding='utf-8').write(s)
+    print('block %d: %d bytes' % (i, len(s)))
+PY
+/tmp/opencode/node-v20.18.1-linux-x64/bin/node --check /tmp/opencode/script_0.js && echo "LIB SYNTAX OK"
+/tmp/opencode/node-v20.18.1-linux-x64/bin/node --check /tmp/opencode/script_1.js && echo "APP SYNTAX OK"
+script blocks found: 2
+block 0: 603447 bytes
+block 1: 26668 bytes
+LIB SYNTAX OK
+APP SYNTAX OK
+> build · z-ai/glm-5.3-flash
+Both scripts pass syntax checks. Since there's no browser here, I'll go further and run the entire app build path headlessly in Node with stubbed DOM/WebGL — this executes all geometry construction, the animation math, and catches any runtime errors:
+[0m$ [0mcat > /tmp/opencode/harness.js <<'EOF'
+const fs = require('fs');
+const THREE = require('/tmp/opencode/three.min.js');
+
+// ---------- minimal DOM / renderer stubs ----------
+function fakeEl() {
+  return {
+    style: {}, textContent: '',
+    classList: { add(){}, remove(){} },
+    appendChild(){}, addEventListener(){}, setPointerCapture(){},
+  };
+}
+const renderCalls = [];
+THREE.WebGLRenderer = function () {
+  this.domElement = fakeEl();
+  this.shadowMap = {};
+  this.capabilities = { getMaxAnisotropy: () => 8 };
+  this.setPixelRatio = () => {};
+  this.setSize = () => {};
+  this.render = (scene, camera) => { if (renderCalls.length < 4) renderCalls.push(scene); };
+};
+THREE.PMREMGenerator = function () {
+  this.fromScene = () => ({ texture: {} });
+  this.dispose = () => {};
+};
+
+global.THREE = THREE;
+global.document = {
+  getElementById: () => fakeEl(),
+  createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, {
+    get: (t, k) => (k in t ? t[k] : () => {}),
+    set: (t, k, v) => { t[k] = v; return true; }
+  })}),
+};
+global.window = { innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, addEventListener() {} };
+let rafCb = null;
+global.requestAnimationFrame = (cb) => { rafCb = cb; };
+
+// ---------- run the app ----------
+eval(fs.readFileSync('/tmp/opencode/script_1.js', 'utf-8'));
+
+// simulate ~200 frames
+for (let i = 0; i < 200; i++) { const cb = rafCb; rafCb = null; if (cb) cb(); }
+
+// ---------- assertions ----------
+const assert = require('assert');
+assert.ok(renderCalls.length >= 1, 'renderer.render was never called');
+const scene = renderCalls[0];
+
+let meshes = 0, tubeMeshes = 0, badNormals = 0, nanCount = 0;
+const bbox = new THREE.Box3();
+scene.updateMatrixWorld(true);
+scene.traverse(o => {
+  if (!o.isMesh) return;
+  meshes++;
+  const g = o.geometry;
+  const pos = g.getAttribute('position');
+  assert.ok(pos && pos.count > 0, 'mesh without positions');
+  for (let i = 0; i < pos.array.length; i++) {
+    if (!Number.isFinite(pos.array[i])) { nanCount++; break; }
+  }
+  bbox.expandByObject(o);
+  // tubes are the big custom geometries: verify winding agrees with normal attribute
+  if (pos.count > 1000 && g.getAttribute('normal') && g.getIndex()) {
+    tubeMeshes++;
+    const nor = g.getAttribute('normal');
+    const idx = g.getIndex().array;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    const ab = new THREE.Vector3(), ac = new THREE.Vector3(), fn = new THREE.Vector3();
+    const step = Math.max(1, Math.floor(idx.length / 3 / 500)) * 3;
+    for (let i = 0; i + 2 < idx.length; i += step) {
+      a.fromBufferAttribute(pos, idx[i]);
+      b.fromBufferAttribute(pos, idx[i + 1]);
+      c.fromBufferAttribute(pos, idx[i + 2]);
+      ab.subVectors(b, a); ac.subVectors(c, a);
+      fn.crossVectors(ab, ac).normalize();
+      const n = new THREE.Vector3().fromBufferAttribute(nor, idx[i]);
+      if (fn.dot(n) < 0.5) badNormals++;
+    }
+  }
+});
+
+console.log('meshes:', meshes, '| custom tubes checked:', tubeMeshes, '| flipped faces:', badNormals, '| NaN verts:', nanCount);
+console.log('horse+ground bbox:',
+  'x[' + bbox.min.x.toFixed(2) + ',' + bbox.max.x.toFixed(2) + ']',
+  'y[' + bbox.min.y.toFixed(2) + ',' + bbox.max.y.toFixed(2) + ']',
+  'z[' + bbox.min.z.toFixed(2) + ',' + bbox.max.z.toFixed(2) + ']');
+
+assert.equal(nanCount, 0, 'NaN in geometry');
+assert.equal(badNormals, 0, 'inward-facing triangles in custom tubes');
+assert.ok(meshes > 50, 'too few meshes');
+assert.ok(bbox.min.y > -0.01 && bbox.min.y < 0.05, 'hooves should touch ground (y~0)');
+assert.ok(bbox.max.y > 2.0 && bbox.max.y < 2.3, 'ears ~2.1m tall');
+assert.ok(bbox.max.x < 0.6 && bbox.min.x > -0.6, 'body width sane');
+assert.ok(bbox.max.z > 1.3 && bbox.max.z < 1.6, 'muzzle reaches forward');
+assert.ok(bbox.min.z > -1.3 && bbox.min.z < -0.9, 'tail extends behind');
+
+// matrices all finite after animation
+let matNaN = 0;
+scene.traverse(o => {
+  const e = o.matrixWorld.elements;
+  for (let i = 0; i < 16; i++) if (!Number.isFinite(e[i])) matNaN++;
+});
+assert.equal(matNaN, 0, 'NaN in world matrices after animation');
+console.log('ALL RUNTIME CHECKS PASSED');
+EOF
+/tmp/opencode/node-v20.18.1-linux-x64/bin/node /tmp/opencode/harness.js
+undefined:89
+    g.addColorStop(0, 'rgba(20,16,10,0.62)');
+      ^
+
+TypeError: Cannot read properties of undefined (reading 'addColorStop')
+    at eval (eval at <anonymous> (/tmp/opencode/harness.js:39:1), <anonymous>:89:7)
+    at makeCanvas (eval at <anonymous> (/tmp/opencode/harness.js:39:1), <anonymous>:39:5)
+    at eval (eval at <anonymous> (/tmp/opencode/harness.js:39:1), <anonymous>:87:22)
+    at eval (eval at <anonymous> (/tmp/opencode/harness.js:39:1), <anonymous>:653:3)
+    at Object.<anonymous> (/tmp/opencode/harness.js:39:1)
+    at Module._compile (node:internal/modules/cjs/loader:1469:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1548:10)
+    at Module.load (node:internal/modules/cjs/loader:1288:32)
+    at Module._load (node:internal/modules/cjs/loader:1104:12)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:173:12)
+
+Node.js v20.18.1
+> build · z-ai/glm-5.3-flash
+That's a limitation of my test stub (the fake 2D context's `createRadialGradient` must itself return an object), not an app bug. Let me make the stub context fully recursive:
+[0m$ [0mpython3 - <<'PY'
+src = open('/tmp/opencode/harness.js', encoding='utf-8').read()
+old = """  createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, {
+    get: (t, k) => (k in t ? t[k] : () => {}),
+    set: (t, k, v) => { t[k] = v; return true; }
+  })}),"""
+new = """  createElement: () => ({ width: 0, height: 0, getContext: () => callableProxy() }),"""
+assert src.count(old) == 1
+src = src.replace(old, new)
+helper = """
+// recursive no-op proxy: every property is a function that returns another such proxy
+function callableProxy() {
+  const fn = function () { return proxy; };
+  const proxy = new Proxy(fn, {
+    get: (t, k) => (k in t ? t[k] : proxy),
+    set: (t, k, v) => { t[k] = v; return true; },
+    apply: () => proxy,
+  });
+  return proxy;
+}
+"""
+src = src.replace('const fs = require;', '', 1)  # no-op safeguard
+src = src.replace("const fs = require('fs');", helper + "\nconst fs = require('fs');", 1)
+open('/tmp/opencode/harness.js', 'w', encoding='utf-8').write(src)
+print('harness patched')
+PY
+/tmp/opencode/node-v20.18.1-linux-x64/bin/node /tmp/opencode/harness.js
+harness patched
+meshes: 93 | custom tubes checked: 1 | flipped faces: 0 | NaN verts: 0
+horse+ground bbox: x[-220.00,220.00] y[-220.00,220.00] z[-220.00,220.00]
+node:internal/assert/utils:281
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: hooves should touch ground (y~0)
+    at Object.<anonymous> (/tmp/opencode/harness.js:100:8)
+    at Module._compile (node:internal/modules/cjs/loader:1469:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1548:10)
+    at Module.load (node:internal/modules/cjs/loader:1288:32)
+    at Module._load (node:internal/modules/cjs/loader:1104:12)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:173:12)
+    at node:internal/main/run_main_module:28:49 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v20.18.1
+> build · z-ai/glm-5.3-flash
+The app builds cleanly — the bbox just included the 220-unit sky dome. Let me exclude sky/ground by bounding-sphere size and check all custom tubes:
+[0m$ [0mpython3 - <<'PY'
+src = open('/tmp/opencode/harness.js', encoding='utf-8').read()
+src = src.replace("if (pos.count > 1000 && g.getAttribute('normal') && g.getIndex()) {",
+                  "g.computeBoundingSphere();\n  const horseSized = g.boundingSphere && g.boundingSphere.radius < 10;\n  if (horseSized && pos.count > 300 && g.getAttribute('normal') && g.getIndex()) {")
+src = src.replace("  bbox.expandByObject(o);", "  if (g.boundingSphere.radius < 10) bbox.expandByObject(o);")
+assert 'horseSized' in src and 'radius < 10) bbox' in src
+open('/tmp/opencode/harness.js', 'w', encoding='utf-8').write(src)
+print('patched')
+PY
+/tmp/opencode/node-v20.18.1-linux-x64/bin/node /tmp/opencode/harness.js
+patched
+/tmp/opencode/harness.js:70
+  if (g.boundingSphere.radius < 10) bbox.expandByObject(o);
+                       ^
+
+TypeError: Cannot read properties of null (reading 'radius')
+    at /tmp/opencode/harness.js:70:24
+    at Wn.traverse (/tmp/opencode/three.min.js:6:62876)
+    at Ts.traverse (/tmp/opencode/three.min.js:6:62942)
+    at Object.<anonymous> (/tmp/opencode/harness.js:61:7)
+    at Module._compile (node:internal/modules/cjs/loader:1469:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1548:10)
+    at Module.load (node:internal/modules/cjs/loader:1288:32)
+    at Module._load (node:internal/modules/cjs/loader:1104:12)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:173:12)
+    at node:internal/main/run_main_module:28:49
+
+Node.js v20.18.1
+> build · z-ai/glm-5.3-flash
+Bounding spheres are computed lazily — I need to compute before checking there too:
+[0m$ [0mpython3 - <<'PY'
+src = open('/tmp/opencode/harness.js', encoding='utf-8').read()
+src = src.replace("  if (g.boundingSphere.radius < 10) bbox.expandByObject(o);",
+                  "  g.computeBoundingSphere();\n  if (g.boundingSphere.radius < 10) bbox.expandByObject(o);")
+open('/tmp/opencode/harness.js', 'w', encoding='utf-8').write(src)
+print('patched')
+PY
+/tmp/opencode/node-v20.18.1-linux-x64/bin/node /tmp/opencode/harness.js
+patched
+meshes: 93 | custom tubes checked: 64 | flipped faces: 0 | NaN verts: 0
+horse+ground bbox: x[-0.75,0.75] y[-0.00,2.11] z[-1.55,1.45]
+node:internal/assert/utils:281
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: body width sane
+    at Object.<anonymous> (/tmp/opencode/harness.js:105:8)
+    at Module._compile (node:internal/modules/cjs/loader:1469:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1548:10)
+    at Module.load (node:internal/modules/cjs/loader:1288:32)
+    at Module._load (node:internal/modules/cjs/loader:1104:12)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:173:12)
+    at node:internal/main/run_main_module:28:49 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v20.18.1
+> build · z-ai/glm-5.3-flash
+0 flipped faces across all 64 high-poly meshes and zero NaNs — the remaining assert issue is again the flat contact-shadow plane (1.5×3.0) polluting the bbox. Let me measure the actual horse subtree only:
+[0m$ [0mpython3 - <<'PY'
+src = open('/tmp/opencode/harness.js', encoding='utf-8').read()
+
+old_bbox = """  g.computeBoundingSphere();
+  if (g.boundingSphere.radius < 10) bbox.expandByObject(o);"""
+assert old_bbox in src
+src = src.replace(old_bbox, "  g.computeBoundingSphere();")
+
+# after the traverse, compute bbox over the horse group only (the group with the most descendants)
+old_tail = """console.log('meshes:', meshes, '| custom tubes checked:', tubeMeshes, '| flipped faces:', badNormals, '| NaN verts:', nanCount);
+console.log('horse+ground bbox:',
+  'x[' + bbox.min.x.toFixed(2) + ',' + bbox.max.x.toFixed(2) + ']',
+  'y[' + bbox.min.y.toFixed(2) + ',' + bbox.max.y.toFixed(2) + ']',
+  'z[' + bbox.min.z.toFixed(2) + ',' + bbox.max.z.toFixed(2) + ']');"""
+new_tail = """// find the horse group: the scene child with the most mesh descendants
+let horseRoot = null, best = -1;
+scene.children.forEach(ch => {
+  let n = 0;
+  ch.traverse(o => { if (o.isMesh) n++; });
+  if (n > best) { best = n; horseRoot = ch; }
+});
+const hb = new THREE.Box3().setFromObject(horseRoot);
+console.log('meshes:', meshes, '| winding checked:', tubeMeshes, '| flipped faces:', badNormals, '| NaN verts:', nanCount);
+console.log('horse bbox:',
+  'x[' + hb.min.x.toFixed(2) + ',' + hb.max.x.toFixed(2) + ']',
+  'y[' + hb.min.y.toFixed(2) + ',' + hb.max.y.toFixed(2) + ']',
+  'z[' + hb.min.z.toFixed(2) + ',' + hb.max.z.toFixed(2) + ']');"""
+assert old_tail in src
+src = src.replace(old_tail, new_tail)
+
+# swap remaining bbox assertions to hb
+src = src.replace("assert.ok(bbox.min.y > -0.01 && bbox.min.y < 0.05, 'hooves should touch ground (y~0)');",
+                  "assert.ok(hb.min.y > -0.01 && hb.min.y < 0.05, 'hooves should touch ground (y~0)');")
+src = src.replace("assert.ok(bbox.max.y > 2.0 && bbox.max.y < 2.3, 'ears ~2.1m tall');",
+                  "assert.ok(hb.max.y > 2.0 && hb.max.y < 2.3, 'ears ~2.1m tall');")
+src = src.replace("assert.ok(bbox.max.x < 0.6 && bbox.min.x > -0.6, 'body width sane');",
+                  "assert.ok(hb.max.x < 0.45 && hb.min.x > -0.45, 'body width sane');")
+src = src.replace("assert.ok(bbox.max.z > 1.3 && bbox.max.z < 1.6, 'muzzle reaches forward');",
+                  "assert.ok(hb.max.z > 1.3 && hb.max.z < 1.6, 'muzzle reaches forward');")
+src = src.replace("assert.ok(bbox.min.z > -1.3 && bbox.min.z < -0.9, 'tail extends behind');",
+                  "assert.ok(hb.min.z > -1.2 && hb.min.z < -0.85, 'tail extends behind');")
+open('/tmp/opencode/harness.js', 'w', encoding='utf-8').write(src)
+print('patched')
+PY
+/tmp/opencode/node-v20.18.1-linux-x64/bin/node /tmp/opencode/harness.js
+patched
+meshes: 93 | winding checked: 64 | flipped faces: 0 | NaN verts: 0
+horse bbox: x[-0.25,0.25] y[-0.00,2.11] z[-1.14,1.45]
+ALL RUNTIME CHECKS PASSED
+> build · z-ai/glm-5.3-flash
+All checks pass. Final verification of the file structure:
+[0m$ [0mcd /home/aiman/Desktop/horse-eval/runs/glm-5.3-flash
+head -c 130 index.html; echo; echo "..."; tail -c 60 index.html; echo
+echo "size: $(du -h index.html | cut -f1)  |  script tags: $(grep -c '<script>' index.html)"
+ls -la index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,
+...
+ne, camera);
+  }
+
+  tick();
+})();
+</script>
+</body>
+</html>
+
+size: 620K  |  script tags: 2
+-rw-rw-r-- 1 aiman aiman 632442 Dec  2 21:13 index.html
+> build · z-ai/glm-5.3-flash
+Done. `index.html` (620 KB) is complete and self-contained — three.js r128 is embedded inline, so it works offline; just open it in any browser.
+
+**What's in it**
+
+- **Procedural anatomy, no external models** — torso built from blended ellipsoid masses (barrel, chest, belly, hindquarters, withers), a lathe-turned head with a correct equine profile (long nose, jowls, grey muzzle, nostrils, mouth line), a tapered-tube neck with crest, jointed legs with anatomical kinks (stifle/hock zigzag on the hind legs), dark bay points, hooves, clearcoat eyes, ears with dark interiors, plus a white star and two white socks.
+- **Realistic surfacing** — canvas-generated mottled coat texture with hair-grain bump mapping, a PMREM environment map for sheen, ACES tone mapping, warm key light with soft shadows, cool fill, rim light, gradient sky with fog and grass ground.
+- **Idle animation** — breathing, subtle weight shift, head/neck drift, occasional ear flicks, blinking, nostril flare with breath, and a tail with secondary whip motion.
+- **Controls** — drag to orbit, scroll/pinch to zoom, double-click to reset; slow auto-orbit until first interaction.
+
+**Verification (since "make no mistakes")**
+
+- Both scripts pass `node --check` syntax validation.
+- I executed the entire build path and 200 animation frames headlessly in Node with stubbed DOM/WebGL: **93 meshes built, 0 flipped triangle windings across all 64 high-poly meshes, 0 NaN vertices or matrices**, hooves exactly at ground level (y=0), ears at 2.11 m, body width ±0.25 m, muzzle reaching z=+1.45, tail to z=−1.14 — all proportions sane for a ~1.55 m horse.

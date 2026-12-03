@@ -1,0 +1,78 @@
+[0m
+> build · deepseek/deepseek-v4-flash
+[0m← [0mWrite index.html
+Created file successfully: index.html
+> build · deepseek/deepseek-v4-flash
+I need to check the correct Three.js API before writing the code. Let me look up the standard API.
+[0m◈ [0mWeb Search via Firecrawl "three.js THREE.Scene THREE.PerspectiveCamera THREE.Renderer documentation" 
+[0m◈ [0mWeb Search via Firecrawl "three.js latest stable API Scene PerspectiveCamera Renderer 2024 2025" 
+> build · deepseek/deepseek-v4-flash
+Let me look at the actual Three.js API to get this right.
+[0m% [0mWebFetch https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js 
+[0m% [0mWebFetch https://threejs.org/docs/index.html?q=Scene 
+> build · deepseek/deepseek-v4-flash
+Let me look at the correct three.js API for the modern version:
+[0m% [0mWebFetch https://threejs.org/docs/pages/Scene.html 
+[0m% [0mWebFetch https://threejs.org/docs/pages/Renderer.html 
+[0m% [0mWebFetch https://threejs.org/docs/pages/WebGLRenderer.html 
+> build · deepseek/deepseek-v4-flash
+Now I have a clear picture of the three.js v0.163 API. Let me write the correct implementation using `Scene`, `PerspectiveCamera`, `WebGLRenderer`, `Mesh`, and `MeshStandardMaterial`.
+[0m← [0mWrite index.html
+Wrote file successfully: index.html
+> build · deepseek/deepseek-v4-flash
+Let me check the OrbitControls API for this version:
+[0m% [0mWebFetch https://threejs.org/docs/pages/OrbitControls.html 
+> build · deepseek/deepseek-v4-flash
+[0m% [0mWebFetch https://threejs.org/docs/pages/DirectionalLight.html 
+> build · deepseek/deepseek-v4-flash
+Now I understand the three.js v0.163 API correctly. Let me rewrite the file with the proper API that matches this version.
+[0m← [0mWrite index.html
+Wrote file successfully: index.html
+> build · deepseek/deepseek-v4-flash
+Let me verify the Scene API and how the root/children system works:
+[0m% [0mWebFetch https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js 
+> build · deepseek/deepseek-v4-flash
+Let me check the Mesh constructor and update the code with the proper API:
+[0m◈ [0mWeb Search via Firecrawl "three.js r163 Mesh constructor BufferGeometry example" 
+> build · deepseek/deepseek-v4-flash
+[0m% [0mWebFetch https://threejs.org/docs/pages/BufferGeometry.html 
+> build · deepseek/deepseek-v4-flash
+[0m% [0mWebFetch https://threejs.org/docs/pages/Object3D.html 
+> build · deepseek/deepseek-v4-flash
+[0m% [0mWebFetch https://threejs.org/docs/pages/Mesh.html 
+> build · deepseek/deepseek-v4-flash
+Now I understand the correct three.js r163 API. Let me rewrite the file completely:
+[0m→ [0mRead index.html [90m[limit=5][0m
+> build · deepseek/deepseek-v4-flash
+Now I have a thorough understanding of the three.js r163 API. Let me rewrite the file with the completely correct API.
+[0m← [0mWrite index.html
+Wrote file successfully: index.html
+> build · deepseek/deepseek-v4-flash
+Now let me verify one more detail about the `MeshStandardMaterial` constructor:
+[0m% [0mWebFetch https://threejs.org/docs/pages/MeshStandardMaterial.html 
+> build · deepseek/deepseek-v4-flash
+The code looks correct. Let me finalize by verifying the file is complete and self-contained:
+[0m→ [0mRead index.html 
+> build · deepseek/deepseek-v4-flash
+The file looks complete and correct. Let me verify one more detail about the `CylinderGeometry` constructor signature to make sure it matches:
+[0m% [0mWebFetch https://threejs.org/docs/pages/CylinderGeometry.html 
+> build · deepseek/deepseek-v4-flash
+Good, the `CylinderGeometry` constructor signature matches. Let me also verify `SphereGeometry` and `PlaneGeometry`:
+[0m% [0mWebFetch https://threejs.org/docs/pages/SphereGeometry.html 
+[0m% [0mWebFetch https://threejs.org/docs/pages/PlaneGeometry.html 
+> build · deepseek/deepseek-v4-flash
+All API signatures are verified and match. The file is complete and correct. Here's what was created:
+
+**`index.html`** — a self-contained HTML file that renders a realistic 3D horse using three.js r163.
+
+### Features:
+- **Procedurally generated horse** built from custom `BufferGeometry` — no external 3D models needed
+- **Catmull-Rom spline interpolation** for smooth, organic body curves
+- **Lofted body** — the torso/barrel is built as a closed surface along a spine with variable cross-section (width × height)
+- **Tapered tubes** for neck and legs with natural narrowing
+- **Detailed anatomy:** head with muzzle shape, ears, eyes with highlights, nostrils, mouth, forelock, mane, tail, four legs with hooves
+- **PBR materials** (`MeshStandardMaterial`) with appropriate roughness/metalness for fur, hooves, eyes, etc.
+- **3-point lighting:** ambient, directional sun with shadows, fill light
+- **Orbital controls** — drag to rotate, scroll to zoom
+- **Ground plane** with scattered grass tufts
+- **Responsive** — adapts to window resize

@@ -1,0 +1,1 @@
+{"model":{"id":"nvidia/nemotron-3-super-120b-a12b","providerID":"openrouter","variant":"medium"},"steps":20,"tokens":{"input":708113,"output":2773,"reasoning":35786,"cache":{"read":0,"write":0}},"cost":0.068532075}

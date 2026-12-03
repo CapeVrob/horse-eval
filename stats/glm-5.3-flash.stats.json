@@ -1,0 +1,1 @@
+{"model":{"id":"z-ai/glm-5.3-flash","providerID":"openrouter","variant":"max"},"steps":15,"tokens":{"input":81053,"output":15178,"reasoning":76035,"cache":{"read":1195008,"write":0}},"cost":0.074891752}

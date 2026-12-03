@@ -1,0 +1,1 @@
+{"model":{"id":"z-ai/glm-4.7-flash","providerID":"openrouter","variant":"thinking"},"steps":2,"tokens":{"input":16877,"output":3889,"reasoning":360,"cache":{"read":0,"write":0}},"cost":0.0027206585}
