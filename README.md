@@ -1,5 +1,7 @@
 # 3D Horse Generation Test
 
+See [`TODO.md`](TODO.md) for the proposed next-round model roster, OpenRouter pricing estimates, and follow-up checklist.
+
 A head-to-head test on one scene-generation task: build a realistic 3D horse with three.js as a single, self-contained HTML file. Two rounds were run — a frontier tier of six models and a value tier of eighteen.
 
 Run date: 2026-12-03 (UTC). Harness: OpenCode CLI, models served through OpenRouter.
